@@ -102,5 +102,8 @@ public sealed record OracleInvoiceDto(
     string? GrnNumber,
 
     // GRN receipt date from Oracle view
-    DateTime? ReceiptDate
+    DateTime? ReceiptDate,
+
+    // Oracle AP invoice cancellation through Actions > Cancel Invoices.
+    DateTime? CancelledDate = null
 );

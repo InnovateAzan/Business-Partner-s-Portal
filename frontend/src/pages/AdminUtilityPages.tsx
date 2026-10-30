@@ -778,7 +778,7 @@ export function AuditPage() {
 
           <button
             type="button"
-            className="primary-btn"
+            className="primary-btn bpp-export-btn"
             onClick={
               exportAuditLogs
             }

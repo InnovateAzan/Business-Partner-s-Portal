@@ -1,3 +1,4 @@
+import { ActionIconButton, ActionGlyph } from "../components/ActionIconButton";
 import { RecordsPagination, useRecordsPagination } from "../components/RecordsPagination";
 import { useEffect, useMemo, useState } from "react";
 import { Link, useNavigate, useSearchParams } from "react-router-dom";
@@ -58,6 +59,10 @@ function formatDate(value?: string | null) {
 function presentInvoice(row: PortalInvoice): InvoicePresentation {
   const status = (row.status || "").toUpperCase();
   const integration = (row.integrationStatus || "").toUpperCase();
+
+  if (status === "DRAFT") {
+    return { status: "Draft" };
+  }
 
   if (status === "CANCELLED") {
     return { status: "Cancelled" };
@@ -164,6 +169,7 @@ function canDelete(row: PortalInvoice) {
 
   return (
     status === "CANCELLED" ||
+    status === "DRAFT" ||
     [
       "INTEGRATION_FAILED",
       "FAILED",
@@ -459,9 +465,11 @@ export function RequestHistoryPage() {
     row: PortalInvoice
   ) {
     const confirmed = window.confirm(
-      row.status.toUpperCase() === "CANCELLED"
-        ? `Delete cancelled invoice ${row.invoiceNumber} from the portal?`
-        : `Delete failed invoice ${row.invoiceNumber} from the portal?`
+      row.status.toUpperCase() === "DRAFT"
+        ? `Delete draft invoice ${row.invoiceNumber}? This cannot be undone.`
+        : row.status.toUpperCase() === "CANCELLED"
+          ? `Delete cancelled invoice ${row.invoiceNumber} from the portal?`
+          : `Delete failed invoice ${row.invoiceNumber} from the portal?`
     );
 
     if (!confirmed) {
@@ -473,11 +481,16 @@ export function RequestHistoryPage() {
     try {
       await deletePortalInvoice(row.id);
 
+      if (detailInvoice?.id === row.id) {
+        closeInvoiceDetails();
+      }
       setRows((current) =>
         current.filter(
           (x) => x.id !== row.id
         )
       );
+    } catch (error) {
+      window.alert(error instanceof Error ? error.message : "Could not delete invoice.");
     } finally {
       setDeletingId(null);
     }
@@ -507,10 +520,10 @@ export function RequestHistoryPage() {
           />
 
           <Link
-            className="primary-btn"
+            className="primary-btn invoice-history-submit-btn"
             to="/invoices/new"
           >
-            + Submit Invoice
+            <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" aria-hidden="true"><path d="M12 5v14M5 12h14"/></svg> Submit Invoice
           </Link>
         </div>
       </div>
@@ -591,25 +604,30 @@ export function RequestHistoryPage() {
                     alignItems: "center",
                   }}
                 >
+                  {String(row.status || "").toUpperCase() === "DRAFT" && (
+                    <>
+                      <Link className="action-icon-btn" title="Edit" aria-label="Edit" to={`/invoices/${row.id}/draft`}><ActionGlyph action="Edit" /></Link>
+                    </>
+                  )}
                   {presentInvoice(row).issue && (
                     <button
-                      className="table-btn"
+                      className="action-icon-btn"
+                      title={presentInvoice(row).status === "Rejected" ? "Resubmit" : "View Issue"}
+                      aria-label={presentInvoice(row).status === "Rejected" ? "Resubmit" : "View Issue"}
                       type="button"
                       disabled={issueLoading}
                       onClick={() =>
                         viewIssue(row)
                       }
                     >
-                      {presentInvoice(row)
-                        .status === "Rejected"
-                        ? "Resubmit"
-                        : "View Issue"}
+                      <ActionGlyph action={presentInvoice(row).status === "Rejected" ? "Resubmit" : "View Issue"} />
                     </button>
                   )}
 
                   {canDelete(row) && (
                     <button
-                      className="danger-btn"
+                      className="action-icon-btn action-icon-danger"
+                      title="Delete" aria-label="Delete"
                       type="button"
                       disabled={
                         deletingId === row.id
@@ -618,15 +636,15 @@ export function RequestHistoryPage() {
                         deleteInvoice(row)
                       }
                     >
-                      {deletingId === row.id
-                        ? "Deleting..."
-                        : "Delete"}
+                      <ActionGlyph action="Delete" />
                     </button>
                   )}
 
-                  {!presentInvoice(row).issue &&
-                    !canDelete(row) &&
-                    "-"}
+                  <ActionIconButton action="View"
+                    
+                    type="button"
+                    onClick={() => void openInvoiceDetails(row)}
+                   />
                 </div>
               </td>
             </tr>
@@ -826,25 +844,21 @@ export function RequestHistoryPage() {
                           </div>
 
                           <div className="invoice-detail-document-actions">
-                            <button
+                            <ActionIconButton action="View"
                               type="button"
-                              className="table-btn"
+                              
                               onClick={() =>
                                 viewInvoiceDocument(document)
                               }
-                            >
-                              View
-                            </button>
+                             />
 
-                            <button
+                            <ActionIconButton action="Download"
                               type="button"
-                              className="table-btn"
+                              
                               onClick={() =>
                                 downloadInvoiceDocument(document)
                               }
-                            >
-                              Download
-                            </button>
+                             />
                           </div>
                         </div>
                       ))}
@@ -855,6 +869,53 @@ export function RequestHistoryPage() {
                     </div>
                   )}
                 </div>
+
+                {String(detailInvoice.status || "").toUpperCase() === "DRAFT" && (
+                  <div
+                    className="invoice-detail-draft-actions"
+                    style={{
+                      display: "flex",
+                      justifyContent: "flex-end",
+                      alignItems: "center",
+                      flexWrap: "wrap",
+                      gap: 10,
+                      padding: "16px 0 4px",
+                      borderTop: "1px solid #e5e7eb",
+                      marginTop: 18,
+                    }}
+                  >
+                    <ActionIconButton action="Edit"
+                      type="button"
+                      
+                      onClick={() => {
+                        const id = detailInvoice.id;
+                        closeInvoiceDetails();
+                        navigate(`/invoices/${id}/draft`);
+                      }}
+                     />
+                    <button
+                      type="button"
+                      className="primary-btn"
+                      onClick={() => {
+                        const id = detailInvoice.id;
+                        closeInvoiceDetails();
+                        navigate(`/invoices/${id}/draft`);
+                      }}
+                      title="Review draft details and submit after validation"
+                    >
+                      Submit
+                    </button>
+                    <button
+                      type="button"
+                      className="action-icon-btn action-icon-danger"
+                      title="Delete" aria-label="Delete"
+                      disabled={deletingId === detailInvoice.id}
+                      onClick={() => void deleteInvoice(detailInvoice)}
+                    >
+                      <ActionGlyph action="Delete" />
+                    </button>
+                  </div>
+                )}
               </>
             )}
           </section>

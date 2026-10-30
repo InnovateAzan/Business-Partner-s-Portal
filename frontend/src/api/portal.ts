@@ -8,6 +8,8 @@ export async function getMyPortalInvoices(){ const {data}=await api.get<PortalIn
 export async function getPortalInvoice(id:string){ const {data}=await api.get<PortalInvoice>(`/invoices/${id}`); return data; }
 export async function submitInvoice(payload:FormData,idempotencyKey?:string){ const {data}=await api.post("/invoices",payload,{headers:{"Content-Type":"multipart/form-data",...(idempotencyKey?{"Idempotency-Key":idempotencyKey}:{})}}); return data; }
 export async function saveDraft(payload:FormData){ const {data}=await api.post("/invoices/draft",payload,{headers:{"Content-Type":"multipart/form-data"}}); return data; }
+export async function updateDraftInvoice(id:string,payload:FormData){ const {data}=await api.post(`/invoices/${id}/draft`,payload,{headers:{"Content-Type":"multipart/form-data"}}); return data; }
+export async function submitDraftInvoice(id:string,payload:FormData,idempotencyKey:string){ const {data}=await api.post(`/invoices/${id}/submit`,payload,{headers:{"Content-Type":"multipart/form-data","Idempotency-Key":idempotencyKey}}); return data; }
 export async function resubmitInvoice(
   id: string,
   payload: FormData,

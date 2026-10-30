@@ -1,3 +1,4 @@
+import { ActionIconButton } from "../components/ActionIconButton";
 import {
   Fragment,
   useEffect,
@@ -1651,8 +1652,10 @@ export function PurchaseOrdersPage()
 
                     <td>
 
-                      <button
-                        className="table-btn"
+                      <ActionIconButton
+                        action="View"
+                        title="View Details"
+                        aria-label="View Details"
                         onClick={
                           event =>
                           {
@@ -1672,9 +1675,7 @@ export function PurchaseOrdersPage()
                             );
                           }
                         }
-                      >
-                        View Details
-                      </button>
+                      />
 
                     </td>
 

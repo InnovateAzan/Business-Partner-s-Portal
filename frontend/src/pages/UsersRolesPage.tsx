@@ -1,3 +1,4 @@
+import { ActionIconButton } from "../components/ActionIconButton";
 import { RecordsPagination, useRecordsPagination } from "../components/RecordsPagination";
 
 import {
@@ -1996,11 +1997,11 @@ export function UsersRolesPage() {
 
                       <td>
 
-                        <button
+                        <ActionIconButton action="Edit"
 
                           type="button"
 
-                          className="table-btn"
+                          
 
                           onClick={() =>
 
@@ -2012,11 +2013,7 @@ export function UsersRolesPage() {
 
                           }
 
-                        >
-
-                          Edit
-
-                        </button>
+                         />
 
                       </td>
 

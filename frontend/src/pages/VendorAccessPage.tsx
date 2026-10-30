@@ -1,3 +1,4 @@
+import { ActionIconButton } from "../components/ActionIconButton";
 import {
   useEffect,
   useMemo,
@@ -1021,7 +1022,7 @@ const [
 
             <button
               type="button"
-              className="secondary-btn"
+              className="secondary-btn bpp-export-btn"
               onClick={exportVendorAccess}
             >
               Export
@@ -1132,13 +1133,11 @@ const [
                         </td>
 
                         <td className="vendor-action-cell">
-                          <button
+                          <ActionIconButton action="Edit"
                             type="button"
-                            className="table-btn"
+                            
                             onClick={() => openEditVendor(row)}
-                          >
-                            Edit
-                          </button>
+                           />
                         </td>
                       </tr>
                     )

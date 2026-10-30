@@ -161,10 +161,10 @@ export function DataTableToolbar({
 
       <button
         type="button"
-        className="data-toolbar-btn export-btn"
+        className="data-toolbar-btn export-btn bpp-export-btn"
         onClick={onExport}
       >
-        Export
+        <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d="M12 3v12m-5-5 5 5 5-5M4 20h16"/></svg> Export
       </button>
     </div>
   );

@@ -20,6 +20,8 @@ import {
   getMyPoGrns,
   getMyReceiptLines,
   resubmitInvoice,
+  updateDraftInvoice,
+  submitDraftInvoice,
   saveDraft,
   submitInvoice,
 } from "../api/portal";
@@ -29,6 +31,22 @@ import type {
   OracleReceiptLine,
   PortalInvoice,
 } from "../types";
+
+// Format the amount for display only. Keep invoiceAmount as a raw numeric string
+// so validation, calculations and API payloads remain unchanged.
+function formatInvoiceAmount(value: string): string {
+  if (!value) return "";
+  const [integerPart, fractionalPart] = value.split(".");
+  const grouped = (integerPart || "0").replace(/\B(?=(\d{3})+(?!\d))/g, ",");
+  return fractionalPart === undefined ? grouped : `${grouped}.${fractionalPart}`;
+}
+
+function normalizeInvoiceAmount(value: string): string | null {
+  const cleaned = value.replace(/,/g, "").trim();
+  if (!/^\d*(?:\.\d{0,2})?$/.test(cleaned)) return null;
+  if (cleaned === "") return "";
+  return cleaned.startsWith(".") ? `0${cleaned}` : cleaned;
+}
 
 // ============================================================
 // SAFE IDEMPOTENCY KEY
@@ -470,8 +488,8 @@ export function SubmitInvoicePage() {
   const [searchParams] =
     useSearchParams();
 
-  const isResubmit =
-    Boolean(id);
+  const isDraftEdit = window.location.pathname.endsWith("/draft") && Boolean(id);
+  const isResubmit = Boolean(id);
 
   const todayDate =
     useMemo(
@@ -569,6 +587,9 @@ export function SubmitInvoicePage() {
     useState<string[]>(
       []
     );
+
+  // Drafts store GRN numbers even when no receipt allocations exist yet.
+  const draftGrnSelectionRestored = useRef(false);
 
   const [
     invoiceNumber,
@@ -824,6 +845,8 @@ export function SubmitInvoicePage() {
           setResubmitOriginalGrnNumbers(
             originalGrns
           );
+
+          draftGrnSelectionRestored.current = false;
 
           setSelectedReceiptTransactionIds(
             data.rcvTransactionIds ||
@@ -1301,14 +1324,26 @@ export function SubmitInvoicePage() {
                  * Include the original GRNs explicitly so the backend can
                  * restore only this invoice's own saved allocations.
                  */
+                // Preserve the GRN selected from the PO Details deep link.
+                // The generic PO feed and receipt-line feed may disagree;
+                // the backend still verifies the actual invoiceable quantity.
+                const prefillPo = searchParams.get("po")?.trim();
+                const prefillGrns =
+                  !isResubmit &&
+                  searchParams.get("prefill") &&
+                  prefillPo === po
+                    ? searchParams.getAll("grn")
+                    : [];
+
                 const grns = [
                   ...new Set(
-                    isResubmit
-                      ? [
-                          ...liveGrns,
-                          ...resubmitOriginalGrnNumbers,
-                        ]
-                      : liveGrns
+                    [
+                      ...liveGrns,
+                      ...prefillGrns,
+                      ...(isResubmit ? resubmitOriginalGrnNumbers : []),
+                    ]
+                      .map((value) => value.trim())
+                      .filter(Boolean)
                   ),
                 ];
 
@@ -1371,6 +1406,48 @@ export function SubmitInvoicePage() {
             setSelected(
               grns
             );
+          } else if (
+            isDraftEdit &&
+            !draftGrnSelectionRestored.current &&
+            resubmitOriginalGrnNumbers.length > 0
+          ) {
+            // Draft save keeps GRN numbers but may not yet have saved
+            // invoice_line_grn_allocations. Restore the matching receipt
+            // lines once the asynchronous Oracle feed finishes loading.
+            const savedGrns = new Set(
+              resubmitOriginalGrnNumbers.map(value => value.trim().toUpperCase())
+            );
+            const restoredLines = loadedLines.filter(line =>
+              savedGrns.has(line.grnNumber.trim().toUpperCase())
+            );
+            if (restoredLines.length > 0) {
+              setSelectedReceiptTransactionIds(
+                restoredLines.map(line => line.rcvTransactionId)
+              );
+              setSelected([...new Set(restoredLines.map(line => line.grnNumber))]);
+              draftGrnSelectionRestored.current = true;
+            }
+          } else if (
+            isDraftEdit &&
+            !draftGrnSelectionRestored.current &&
+            resubmitOriginalGrnNumbers.length === 0 &&
+            selectedPoNumbers.length === 1 &&
+            loadedLines.length > 0 &&
+            new Set(loadedLines.map(line => line.grnNumber.trim())).size === 1 &&
+            Math.abs(
+              loadedLines.reduce(
+                (sum, line) =>
+                  sum + Number(line.availableQuantity) * Number(line.unitPrice),
+                0
+              ) - Number(String(invoiceAmount).replace(/,/g, ""))
+            ) < 0.01
+          ) {
+            // Legacy drafts may have an amount but no saved GRN IDs/numbers.
+            // Recover only when every available line belongs to one GRN and
+            // the exact total matches the saved draft amount; never guess otherwise.
+            setSelectedReceiptTransactionIds(loadedLines.map(line => line.rcvTransactionId));
+            setSelected([loadedLines[0].grnNumber]);
+            draftGrnSelectionRestored.current = true;
           } else if (
             isResubmit
           ) {
@@ -1476,6 +1553,7 @@ export function SubmitInvoicePage() {
     isResubmit,
     id,
     resubmitOriginalGrnNumbers,
+    invoiceAmount,
   ]);
 
   // ============================================================
@@ -1634,6 +1712,7 @@ export function SubmitInvoicePage() {
 
     if (
       isResubmit &&
+      !isDraftEdit &&
       draft
     ) {
       setError(
@@ -1791,15 +1870,15 @@ export function SubmitInvoicePage() {
         )
       );
 
-      selected.forEach(
-        (
-          grnNumber
-        ) => {
-          formData.append(
-            "grnNumbers",
-            grnNumber
-          );
-        }
+      const selectedGrnNumbers = [
+        ...new Set(
+          receiptLines
+            .filter(line => selectedReceiptTransactionIds.includes(line.rcvTransactionId))
+            .map(line => line.grnNumber)
+        ),
+      ];
+      (selectedGrnNumbers.length > 0 ? selectedGrnNumbers : selected).forEach(
+        grnNumber => formData.append("grnNumbers", grnNumber)
       );
 
       selectedReceiptTransactionIds.forEach(
@@ -1867,7 +1946,13 @@ export function SubmitInvoicePage() {
         }
       );
 
-      if (
+      if (isDraftEdit && id) {
+        if (draft) {
+          await updateDraftInvoice(id, formData);
+        } else {
+          await submitDraftInvoice(id, formData, submissionIdempotencyKey.current);
+        }
+      } else if (
         isResubmit &&
         id
       ) {
@@ -2219,39 +2304,25 @@ export function SubmitInvoicePage() {
         </label>
 
         <label>
-          Invoice Amount
+          <span style={{ display: "inline-block", whiteSpace: "nowrap" }}>Amount <span style={{ color: "#dc2626", fontWeight: 600 }}>(Excluding Applicable Tax)</span></span>
 
           <input
-            type="number"
-            min="0"
-            step="0.01"
-            value={
-              invoiceAmount
-            }
-            onChange={(
-              event
-            ) =>
-              setInvoiceAmount(
-                event.target
-                  .value
-              )
-            }
+            type="text"
+            inputMode="decimal"
+            autoComplete="off"
+            value={formatInvoiceAmount(invoiceAmount)}
+            onChange={(event) => {
+              const normalized = normalizeInvoiceAmount(event.target.value);
+              if (normalized !== null) setInvoiceAmount(normalized);
+            }}
+            onBlur={() => {
+              if (invoiceAmount && invoiceAmount !== ".") {
+                setInvoiceAmount(Number(invoiceAmount).toFixed(2));
+              }
+            }}
           />
 
-          <small
-            style={{
-              display:
-                "block",
-              marginTop:
-                "5px",
-              color:
-                "#667085",
-              fontSize:
-                "12px",
-            }}
-          >
-            Auto-calculated from selected GRN lines, excluding tax. Amount Adjustable if required..
-          </small>
+
         </label>
 
         <label>
@@ -2278,9 +2349,30 @@ export function SubmitInvoicePage() {
         </label>
       </div>
 
-      <h3>
-        Available GRNs
-      </h3>
+      <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between", gap: 16, flexWrap: "wrap" }}>
+        <h3>Available GRNs</h3>
+        {!receiptLinesLoading && receiptLines.length > 0 && (
+          <label style={{ display: "inline-flex", alignItems: "center", gap: 8, cursor: "pointer", fontWeight: 600 }}>
+            <input
+              type="checkbox"
+              checked={receiptLines.every(line => selectedReceiptTransactionIds.includes(line.rcvTransactionId))}
+              onChange={(event) => {
+                const visibleIds = receiptLines.map(line => line.rcvTransactionId);
+                setSelectedReceiptTransactionIds(current => {
+                  const next = event.target.checked
+                    ? [...new Set([...current, ...visibleIds])]
+                    : current.filter(id => !visibleIds.includes(id));
+                  setSelected([...new Set(receiptLines
+                    .filter(line => next.includes(line.rcvTransactionId))
+                    .map(line => line.grnNumber))]);
+                  return next;
+                });
+              }}
+            />
+            Select All GRNs ({receiptLines.filter(line => selectedReceiptTransactionIds.includes(line.rcvTransactionId)).length}/{receiptLines.length})
+          </label>
+        )}
+      </div>
 
       <div className="grn-select-list receipt-line-list">
         {receiptLinesLoading && (
@@ -2434,7 +2526,7 @@ export function SubmitInvoicePage() {
       </div>
 
       <div className="form-actions">
-        {!isResubmit && (
+        {(!isResubmit || isDraftEdit) && (
           <button
             type="button"
             className="secondary-btn"
@@ -2455,7 +2547,17 @@ export function SubmitInvoicePage() {
           type="button"
           className="primary-btn submit-btn"
           disabled={
-            busy
+            busy ||
+            selectedPoNumbers.length === 0 ||
+            selectedReceiptTransactionIds.length === 0 ||
+            selected.length === 0 ||
+            !invoiceNumber.trim() ||
+            !invoiceDate ||
+            invoiceDate > todayDate ||
+            !(Number(invoiceAmount) > 0) ||
+            (!isResubmit && invoiceFiles.length === 0) ||
+            invoiceFiles.length > 1 ||
+            (invoiceType === "GOODS" && dcFiles.length === 0 && !isResubmit)
           }
           onClick={() =>
             save(
@@ -2466,7 +2568,7 @@ export function SubmitInvoicePage() {
           {busy
             ? "Saving..."
             : isResubmit
-              ? "Resubmit Invoice"
+              ? isDraftEdit ? "Submit Invoice" : "Resubmit Invoice"
               : "Submit"}
         </button>
       </div>

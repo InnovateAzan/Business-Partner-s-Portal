@@ -1,3 +1,4 @@
+import { ActionIconButton } from "../components/ActionIconButton";
 import { RecordsPagination, useRecordsPagination } from "../components/RecordsPagination";
 
 import { useEffect, useMemo, useState } from "react";
@@ -1233,7 +1234,7 @@ export function FinanceInvoiceRecordsPage() {
                 <option key={option.value} value={option.value}>{option.label}</option>
               ))}
             </select>
-            <button type="button" onClick={exportCurrentRows} style={{ height: 36, padding: "0 15px", border: 0, borderRadius: 7, background: "#008746", color: "white", fontWeight: 600, cursor: "pointer" }}>Export</button>
+            <button type="button" onClick={exportCurrentRows} className="bpp-export-btn">Export</button>
 
           </div>
 
@@ -1298,6 +1299,8 @@ export function FinanceInvoiceRecordsPage() {
                 </th>
 
                 <th>Pay Group</th>
+
+                <th>Action</th>
 
               </tr>
 
@@ -1421,6 +1424,14 @@ export function FinanceInvoiceRecordsPage() {
 
                     <td>{row.payGroup || "-"}</td>
 
+                    <td>
+                      <ActionIconButton
+                        action="View"
+                        title="View Details"
+                        onClick={() => setSelectedInvoice(row)}
+                      />
+                    </td>
+
                   </tr>
 
                 )
@@ -1435,7 +1446,7 @@ export function FinanceInvoiceRecordsPage() {
 
                   <td
 
-                    colSpan={8}
+                    colSpan={9}
 
                     className="empty"
 
@@ -2419,9 +2430,9 @@ export function FinanceInvoiceRecordsPage() {
 
                           >
 
-                            <button
+                            <ActionIconButton action="View"
 
-                              className="table-btn"
+                              
 
                               type="button"
 
@@ -2443,17 +2454,13 @@ export function FinanceInvoiceRecordsPage() {
 
                               }
 
-                            >
-
-                              View
-
-                            </button>
+                             />
 
 
 
-                            <button
+                            <ActionIconButton action="Download"
 
-                              className="table-btn"
+                              
 
                               type="button"
 
@@ -2475,11 +2482,7 @@ export function FinanceInvoiceRecordsPage() {
 
                               }
 
-                            >
-
-                              Download
-
-                            </button>
+                             />
 
                           </div>
 

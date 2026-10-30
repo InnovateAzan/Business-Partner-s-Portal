@@ -322,6 +322,41 @@ public static class InvoiceEndpoints
                         ct))
             .DisableAntiforgery();
 
+        // Editing and submitting a saved draft must reuse the original invoice ID.
+        group.MapPost(
+                "/{id:guid}/draft",
+                async (
+                    Guid id,
+                    HttpRequest request,
+                    CurrentUser current,
+                    AppDbContext db,
+                    OracleService oracle,
+                    OracleOptions oracleOptions,
+                    IConfiguration config,
+                    ILoggerFactory loggerFactory,
+                    CancellationToken ct) =>
+                    await Save(request, current, db, oracle, oracleOptions,
+                        config, loggerFactory.CreateLogger("Invoice"),
+                        true, id, ct))
+            .DisableAntiforgery();
+
+        group.MapPost(
+                "/{id:guid}/submit",
+                async (
+                    Guid id,
+                    HttpRequest request,
+                    CurrentUser current,
+                    AppDbContext db,
+                    OracleService oracle,
+                    OracleOptions oracleOptions,
+                    IConfiguration config,
+                    ILoggerFactory loggerFactory,
+                    CancellationToken ct) =>
+                    await Save(request, current, db, oracle, oracleOptions,
+                        config, loggerFactory.CreateLogger("Invoice"),
+                        false, id, ct))
+            .DisableAntiforgery();
+
         group.MapPost(
                 "/{id:guid}/resubmit",
                 async (
@@ -546,7 +581,8 @@ public static class InvoiceEndpoints
                     .ToUpperInvariant();
 
                 var canDelete =
-                    status == "CANCELLED"
+                    (status == "DRAFT" && integrationStatus == "NOT_STARTED")
+                    || status == "CANCELLED"
                     ||
                     status == "INTEGRATION_FAILED"
                     ||
@@ -564,7 +600,7 @@ public static class InvoiceEndpoints
                 {
                     throw new ApiException(
                         409,
-                        "Only failed or Oracle-cancelled invoices can be deleted.");
+                        "Only unsubmitted drafts, failed or Oracle-cancelled invoices can be deleted.");
                 }
 
                 var now =
@@ -610,11 +646,11 @@ public static class InvoiceEndpoints
                             "DELETED",
 
                         Remarks =
-                            status == "CANCELLED"
-                                ?
-                                "Oracle-cancelled invoice removed from portal history."
-                                :
-                                "Failed invoice removed from portal history.",
+                            status == "DRAFT"
+                                ? "Draft invoice removed from portal history."
+                                : status == "CANCELLED"
+                                    ? "Oracle-cancelled invoice removed from portal history."
+                                    : "Failed invoice removed from portal history.",
 
                         Source =
                             "PORTAL",
@@ -656,9 +692,7 @@ public static class InvoiceEndpoints
         CancellationToken ct)
     {
         await current.DemandAsync(
-            resubmitId is null
-                ? "INVOICE.CREATE"
-                : "INVOICE.RESUBMIT",
+            resubmitId is null ? "INVOICE.CREATE" : "INVOICE.RESUBMIT",
             ct);
 
         var vendorId =
@@ -1448,7 +1482,15 @@ public static class InvoiceEndpoints
                 .Trim()
                 .ToUpperInvariant();
 
+            var isExistingDraft = currentStatus == "DRAFT";
+            if (draft && !isExistingDraft)
+            {
+                throw new ApiException(409, "Only draft invoices can be edited as drafts.");
+            }
+
             var canResubmit =
+                isExistingDraft
+                ||
                 currentStatus == "RETURNED"
                 ||
                 currentStatus == "INTEGRATION_FAILED"
@@ -1518,14 +1560,11 @@ public static class InvoiceEndpoints
                     :
                     null;
 
-            invoice.Status =
-                "RESUBMITTED";
+            invoice.Status = draft ? "DRAFT" : isExistingDraft ? "SUBMITTED" : "RESUBMITTED";
 
-            invoice.IntegrationStatus =
-                "PENDING";
+            invoice.IntegrationStatus = draft ? "NOT_STARTED" : "PENDING";
 
-            invoice.SubmissionDate =
-                now;
+            invoice.SubmissionDate = draft ? null : now;
 
             invoice.UpdatedAt =
                 now;
@@ -1937,7 +1976,7 @@ public static class InvoiceEndpoints
                 VALUES
                     (
                         {current.UserId},
-                        {(draft ? "INVOICE_DRAFT_CREATED" : resubmitId.HasValue ? "INVOICE_RESUBMITTED" : "INVOICE_SUBMITTED")},
+                        {(draft ? "INVOICE_DRAFT_SAVED" : resubmitId.HasValue ? "INVOICE_SUBMITTED_OR_RESUBMITTED" : "INVOICE_SUBMITTED")},
                         {"Invoice"},
                         {invoice.Id},
                         {Guid.NewGuid()},

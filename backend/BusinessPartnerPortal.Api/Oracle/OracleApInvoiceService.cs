@@ -1946,6 +1946,7 @@ public sealed class OracleApInvoiceService(
                        attribute10 = :portal_pk_id,
                        attribute11 = 'Pending',
                        attribute13 = NULL,
+                       description = :description,
                        last_update_date = SYSDATE,
                        last_updated_by = :updated_by,
                        last_update_login = :last_update_login
@@ -1959,6 +1960,13 @@ public sealed class OracleApInvoiceService(
                 "portal_pk_id",
                 OracleDbType.Varchar2,
                 invoice.PkId.ToString(CultureInfo.InvariantCulture)
+            );
+
+            Add(
+                command,
+                "description",
+                OracleDbType.Varchar2,
+                DbValue(invoice.Description)
             );
 
             Add(

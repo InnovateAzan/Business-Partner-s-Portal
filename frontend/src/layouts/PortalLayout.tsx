@@ -984,6 +984,7 @@ export function PortalLayout() {
               {user.userType}
             </span>
 
+
             <div
               className="notification-wrapper"
               onMouseEnter={openNotificationsOnHover}
@@ -1161,9 +1162,6 @@ export function PortalLayout() {
                     )}
                   </span>
 
-                  <strong>
-                    {user.fullName}
-                  </strong>
                 </button>
 
                 {profileOpen && (
@@ -1274,16 +1272,10 @@ export function PortalLayout() {
                 )}
               </div>
             ) : (
-              <div className="user-chip">
+              <div className="user-chip" aria-label={user.fullName} title={user.fullName}>
                 <span>
-                  {user.fullName.charAt(
-                    0
-                  )}
+                  {user.fullName.charAt(0)}
                 </span>
-
-                <strong>
-                  {user.fullName}
-                </strong>
               </div>
             )}
           </div>

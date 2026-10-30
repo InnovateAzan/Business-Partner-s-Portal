@@ -1,3 +1,4 @@
+import { ActionIconButton } from "../components/ActionIconButton";
 import { useEffect, useMemo, useState } from "react";
 
 import { useNavigate } from "react-router-dom";
@@ -1485,19 +1486,11 @@ function SupplyChainDashboard({ data }: { data: any }) {
 
                 <td style={{ textAlign: "center" }}>
 
-                  <button
-
-                    type="button"
-
-                    className="table-btn"
-
+                  <ActionIconButton
+                    action="View"
+                    title="View Details"
                     onClick={() => setSelectedQc(row)}
-
-                  >
-
-                    View Details
-
-                  </button>
+                  />
 
                 </td>
 

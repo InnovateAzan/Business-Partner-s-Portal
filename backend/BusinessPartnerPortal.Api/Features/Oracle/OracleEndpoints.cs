@@ -230,6 +230,15 @@ public static class OracleEndpoints
                                 ct))
                         .ToList();
 
+                    if (lines.Count == 0)
+                    {
+                        logger.LogWarning(
+                            "No invoiceable RECEIVE transactions found. VendorId={VendorId}, PO={PoNumber}, GRNs={Grns}. Check RCV transaction types, receipt dates, returned quantities and AP invoice allocations in Oracle.",
+                            oracleVendorId,
+                            normalizedPoNumber,
+                            string.Join(",", grns));
+                    }
+
                     /*
                      * RESUBMISSION SUPPORT
                      *

@@ -1,3 +1,4 @@
+import { ActionIconButton } from "../components/ActionIconButton";
 import {
   useEffect,
   useMemo,
@@ -670,7 +671,7 @@ export function SupplyChainQcPendingPage() {
 
           <button
             type="button"
-            className="primary-btn"
+            className="primary-btn bpp-export-btn"
             onClick={
               exportRows
             }
@@ -828,23 +829,14 @@ export function SupplyChainQcPendingPage() {
                       </td>
 
                       <td>
-                        <button
-                          type="button"
-                          className="table-btn"
-                          onClick={
-                            (
-                              event
-                            ) => {
-                              event.stopPropagation();
-
-                              openDetails(
-                                row
-                              );
-                            }
-                          }
-                        >
-                          View Details
-                        </button>
+                        <ActionIconButton
+                          action="View"
+                          title="View Details"
+                          onClick={(event) => {
+                            event.stopPropagation();
+                            openDetails(row);
+                          }}
+                        />
                       </td>
                     </tr>
                   )

@@ -1,3 +1,4 @@
+import { ActionIconButton } from "../components/ActionIconButton";
 import { RecordsPagination, useRecordsPagination } from "../components/RecordsPagination";
 import {
   useEffect,
@@ -729,6 +730,7 @@ export function PaymentsPage() {
             </th>
             <th>Payment Status</th>
             <th>Approval Status</th>
+            <th>Action</th>
           </tr>
         </thead>
 
@@ -789,6 +791,9 @@ export function PaymentsPage() {
                   {row.approvalStatus ||
                     "-"}
                 </td>
+                <td>
+                  <ActionIconButton action="View" title="View Details" aria-label="View Details" onClick={() => openPaymentDetails(row)} />
+                </td>
               </tr>
             )
           )}
@@ -797,7 +802,7 @@ export function PaymentsPage() {
             !filteredRows.length && (
               <tr>
                 <td
-                  colSpan={8}
+                  colSpan={9}
                   className="empty"
                 >
                   No payments match the selected filters.
@@ -808,7 +813,7 @@ export function PaymentsPage() {
           {loading && (
             <tr>
               <td
-                colSpan={8}
+                colSpan={9}
                 className="empty"
               >
                 Loading payments...
@@ -1059,9 +1064,9 @@ export function PaymentsPage() {
                           </div>
 
                           <div className="invoice-detail-document-actions">
-                            <button
+                            <ActionIconButton action="View"
                               type="button"
-                              className="table-btn"
+                              
                               disabled={
                                 documentActionId ===
                                 document.id
@@ -1071,13 +1076,11 @@ export function PaymentsPage() {
                                   document
                                 )
                               }
-                            >
-                              View
-                            </button>
+                             />
 
-                            <button
+                            <ActionIconButton action="Download"
                               type="button"
-                              className="table-btn"
+                              
                               disabled={
                                 documentActionId ===
                                 document.id
@@ -1087,9 +1090,7 @@ export function PaymentsPage() {
                                   document
                                 )
                               }
-                            >
-                              Download
-                            </button>
+                             />
                           </div>
                         </div>
                       )

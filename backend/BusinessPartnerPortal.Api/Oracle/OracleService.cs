@@ -1884,6 +1884,8 @@ public sealed class OracleService(
 
                 END AS APPROVAL_STATUS,
 
+                aia.CANCELLED_DATE AS CANCELLED_DATE,
+
 
 
                 CASE
@@ -3663,6 +3665,9 @@ public sealed class OracleService(
                 ),
 
 
+
+            CancelledDate:
+                D(row, "CANCELLED_DATE"),
 
             Remarks:
 

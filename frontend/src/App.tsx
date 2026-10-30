@@ -305,6 +305,10 @@ export default function App() {
               }
             >
               <Route
+                path="/invoices/:id/draft"
+                element={<SubmitInvoicePage />}
+              />
+              <Route
                 path="/invoices/:id/resubmit"
                 element={
                   <SubmitInvoicePage />

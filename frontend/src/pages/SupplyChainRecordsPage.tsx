@@ -779,7 +779,7 @@ export function SupplyChainRecordsPage({
 
             <button
               type="button"
-              className="data-toolbar-btn export-btn"
+              className="data-toolbar-btn export-btn bpp-export-btn"
               onClick={exportRows}
             >
               Export
@@ -788,7 +788,7 @@ export function SupplyChainRecordsPage({
         ) : (
           <button
             type="button"
-            className="primary-btn"
+            className="primary-btn bpp-export-btn"
             onClick={exportRows}
           >
             Export to Excel

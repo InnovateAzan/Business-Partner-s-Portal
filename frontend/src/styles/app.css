@@ -6351,3 +6351,214 @@ button[title="Close"],
 button[title="Close modal"] {
   transition: background-color 200ms ease, color 200ms ease, border-color 200ms ease;
 }
+
+/* Vendor dashboard only: show two KPI cards per row on narrow phones. */
+@media (max-width: 520px) {
+  .dashboard-v2 .kpi-grid {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr)) !important;
+    gap: 10px;
+    align-items: stretch;
+  }
+  .dashboard-v2 .kpi-grid > .kpi-v2 {
+    width: 100%; min-width: 0; min-height: 104px;
+    padding: 11px 9px; gap: 7px;
+  }
+  .dashboard-v2 .kpi-grid .kpi-round {
+    width: 29px; height: 29px; flex: 0 0 29px;
+  }
+  .dashboard-v2 .kpi-grid .kpi-round svg {
+    width: 16px; height: 16px;
+  }
+  .dashboard-v2 .kpi-grid .kpi-copy {
+    min-width: 0; overflow: hidden;
+  }
+  .dashboard-v2 .kpi-grid .kpi-v2 small {
+    font-size: 10px; line-height: 1.25;
+    white-space: normal; overflow-wrap: anywhere;
+  }
+  .dashboard-v2 .kpi-grid .kpi-v2 strong {
+    font-size: 21px; line-height: 1.15;
+  }
+  .dashboard-v2 .kpi-grid .kpi-v2 p {
+    font-size: 9px; line-height: 1.3;
+    white-space: normal; overflow-wrap: anywhere; text-overflow: clip;
+  }
+}
+
+
+/* =========================================================
+   MOBILE NOTIFICATION POPOVER VISIBILITY FIX
+   Keep bell + popup above dashboard cards and other content.
+   Desktop styling remains unchanged.
+========================================================= */
+@media (max-width: 700px) {
+  .portal-topbar {
+    position: relative;
+    z-index: 1000 !important;
+    overflow: visible !important;
+    isolation: auto;
+  }
+
+  .portal-topbar .notification-wrapper {
+    position: relative;
+    z-index: 1001 !important;
+    overflow: visible !important;
+  }
+
+  .portal-topbar .notification-wrapper .bell-btn {
+    position: relative;
+    z-index: 1002;
+    touch-action: manipulation;
+  }
+
+  .portal-topbar .notification-popup {
+    display: block;
+    visibility: visible;
+    opacity: 1;
+    position: fixed !important;
+    top: 68px !important;
+    left: 10px !important;
+    right: 10px !important;
+    width: auto !important;
+    max-width: none !important;
+    max-height: calc(100dvh - 82px) !important;
+    z-index: 10010 !important;
+    overflow: hidden;
+    box-shadow: 0 18px 45px rgba(15,45,30,.22);
+  }
+
+  .portal-topbar .notification-popup-body {
+    max-height: calc(100dvh - 205px);
+    overflow-y: auto;
+    -webkit-overflow-scrolling: touch;
+  }
+}
+
+/* Vendor dashboard KPI: clean white cards, color accent, subtle hover */
+.dashboard-v2 .kpi-grid > .kpi-v2 {
+  --kpi-accent: #009c58;
+  position: relative;
+  background: #ffffff !important;
+  border: 1px solid #e6ebe9;
+  border-top: 3px solid var(--kpi-accent);
+  overflow: hidden;
+  box-shadow: 0 3px 12px rgba(20, 42, 35, 0.045);
+  transform: translateY(0);
+  transition: transform 180ms ease, box-shadow 180ms ease, border-color 180ms ease;
+}
+.dashboard-v2 .kpi-grid > .kpi-green { --kpi-accent: #00a65a; }
+.dashboard-v2 .kpi-grid > .kpi-blue { --kpi-accent: #3b82f6; }
+.dashboard-v2 .kpi-grid > .kpi-purple { --kpi-accent: #8050df; }
+.dashboard-v2 .kpi-grid > .kpi-teal { --kpi-accent: #0aaa78; }
+.dashboard-v2 .kpi-grid > .kpi-orange { --kpi-accent: #f58220; }
+.dashboard-v2 .kpi-grid > .kpi-red { --kpi-accent: #ef4050; }
+@media (hover: hover) and (pointer: fine) {
+  .dashboard-v2 .kpi-grid > .kpi-v2:hover {
+    transform: translateY(-3px);
+    box-shadow: 0 9px 22px rgba(20, 42, 35, 0.10);
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .dashboard-v2 .kpi-grid > .kpi-v2 { transition: none; }
+  .dashboard-v2 .kpi-grid > .kpi-v2:hover { transform: none; }
+}
+/* =========================================
+   VENDOR DASHBOARD - ALL CARDS HOVER
+   ========================================= */
+
+@media (hover: hover) and (pointer: fine) {
+
+    /* Top KPI Cards + Dashboard Sections */
+    .vendor-dashboard .kpi-card,
+    .vendor-dashboard .stat-card,
+    .vendor-dashboard .dashboard-card,
+    .vendor-dashboard .panel-card,
+    .vendor-dashboard .dashboard-panel,
+    .vendor-dashboard .summary-card,
+    .vendor-dashboard .card {
+        transition:
+            transform 0.25s ease,
+            box-shadow 0.25s ease,
+            border-color 0.25s ease !important;
+    }
+
+    .vendor-dashboard .kpi-card:hover,
+    .vendor-dashboard .stat-card:hover,
+    .vendor-dashboard .dashboard-card:hover,
+    .vendor-dashboard .panel-card:hover,
+    .vendor-dashboard .dashboard-panel:hover,
+    .vendor-dashboard .summary-card:hover,
+    .vendor-dashboard .card:hover {
+        transform: translateY(-3px) !important;
+
+        box-shadow:
+            0 8px 24px rgba(15, 23, 42, 0.10) !important;
+
+        border-color: #d1d5db !important;
+    }
+}
+
+/* Mobile - No Hover Animation */
+@media (hover: none) {
+    .vendor-dashboard .kpi-card,
+    .vendor-dashboard .dashboard-card,
+    .vendor-dashboard .panel-card {
+        transform: none !important;
+    }
+}
+/* Compact table action controls */
+.action-icon-btn { display:inline-flex;align-items:center;justify-content:center;width:34px;height:34px;min-width:34px;padding:0;border:1px solid #e2e8f0;border-radius:9px;background:#f8fafc;color:#334155;cursor:pointer;vertical-align:middle;transition:background .15s,border-color .15s,transform .15s; }
+.action-icon-btn:hover:not(:disabled) { background:#e9f3ee;border-color:#b9d9c8;color:#087c45;transform:translateY(-1px); }
+.action-icon-btn.action-icon-danger { background:#fff5f5;border-color:#fee2e2;color:#dc2626; }
+.action-icon-btn.action-icon-danger:hover:not(:disabled) { background:#fee2e2;border-color:#fecaca;color:#b91c1c; }
+.action-icon-btn:focus-visible { outline:2px solid #008746;outline-offset:2px; }
+.action-icon-btn:disabled { opacity:.45;cursor:not-allowed; }
+.invoice-history-submit-btn { display:inline-flex;align-items:center;gap:7px;white-space:nowrap;border-radius:9px; }
+.invoice-history-actions .export-btn { display:inline-flex;align-items:center;justify-content:center;gap:7px;background:#fff;color:#087c45;border:1px solid #b9d9c8;border-radius:9px; }
+.invoice-history-actions .export-btn:hover { background:#eef8f2; }
+
+/* Unified Export buttons across Business Partner Portal. No changes to click behavior. */
+button.bpp-export-btn,
+a.bpp-export-btn {
+  display: inline-flex !important;
+  align-items: center !important;
+  justify-content: center !important;
+  gap: 8px !important;
+  height: 36px !important;
+  min-height: 36px !important;
+  min-width: 82px !important;
+  padding: 0 14px !important;
+  border: 1px solid #b9d9c8 !important;
+  border-radius: 9px !important;
+  background: #ffffff !important;
+  color: #087c45 !important;
+  font-weight: 600 !important;
+  white-space: nowrap !important;
+  box-shadow: none !important;
+  transition: background-color .15s ease, border-color .15s ease !important;
+}
+button.bpp-export-btn:hover:not(:disabled),
+a.bpp-export-btn:hover {
+  background: #e8f7ef !important;
+  color: #087c45 !important;
+  border-color: #087c45 !important;
+}
+button.bpp-export-btn:focus-visible,
+a.bpp-export-btn:focus-visible {
+  outline: 2px solid #087c45;
+  outline-offset: 2px;
+}
+button.bpp-export-btn:disabled { opacity: .5; cursor: not-allowed; }
+button.bpp-export-btn > svg { display: none; }
+button.bpp-export-btn::before,
+a.bpp-export-btn::before {
+  content: "";
+  display: inline-block;
+  width: 15px;
+  height: 15px;
+  flex: 0 0 15px;
+  background-color: currentColor;
+  -webkit-mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='24' height='24' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M12 3v12m-5-5 5 5 5-5M4 20h16'/%3E%3C/svg%3E") center / contain no-repeat;
+  mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='24' height='24' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M12 3v12m-5-5 5 5 5-5M4 20h16'/%3E%3C/svg%3E") center / contain no-repeat;
+}

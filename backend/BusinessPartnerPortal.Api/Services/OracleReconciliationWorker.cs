@@ -212,6 +212,7 @@ public sealed class OracleReconciliationWorker(
                  */
                 var staleOracleStatusAfterResubmit =
                     currentPortalStatus == "RESUBMITTED"
+                    && oracleInvoice.CancelledDate is null
                     &&
                     (
                         oracleApprovalStatus.Contains("REJECT")
@@ -434,9 +435,7 @@ public sealed class OracleReconciliationWorker(
          * could incorrectly appear as Paid in the portal.
          */
 
-        if (
-            approval.Contains("CANCEL")
-        )
+        if (invoice.CancelledDate.HasValue || approval.Contains("CANCEL"))
         {
             return "CANCELLED";
         }
