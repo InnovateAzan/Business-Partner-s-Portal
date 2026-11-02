@@ -494,6 +494,8 @@ export function PortalLayout() {
                   ]
                 : []),
 
+              ["/finance/gl-date-revision", "GL Date Revision", "history"] as MenuItem,
+
               ...(can(
                 "INTEGRATION.VIEW"
               )

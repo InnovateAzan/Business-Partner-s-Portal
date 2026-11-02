@@ -77,6 +77,7 @@ import {
 import {
   FinanceInvoiceRecordsPage,
 } from "./pages/FinanceInvoiceRecordsPage";
+import { GlDateRevisionPage } from "./pages/GlDateRevisionPage";
 
 import {
   AdminDashboard,
@@ -414,6 +415,7 @@ export default function App() {
                   <FinanceInvoiceRecordsPage />
                 }
               />
+              <Route path="/finance/gl-date-revision" element={<GlDateRevisionPage />} />
             </Route>
 
             {/* =============================================

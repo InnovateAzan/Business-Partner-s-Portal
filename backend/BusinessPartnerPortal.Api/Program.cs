@@ -1,3 +1,4 @@
+using BusinessPartnerPortal.Api.Features.GlDateRevision;
 using System.Text;
 using System.Threading.RateLimiting;
 
@@ -382,6 +383,7 @@ builder.Services
 
 builder.Services
     .AddScoped<OracleService>();
+builder.Services.AddHttpClient();
 
 
 // ============================================================
@@ -639,6 +641,7 @@ app.MapOracleEndpoints();
 // ============================================================
 
 app.MapDashboardEndpoints();
+app.MapGlDateRevisionEndpoints();
 
 
 // ============================================================
