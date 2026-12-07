@@ -1,4 +1,5 @@
-import { createContext, useContext, useMemo, useState, type PropsWithChildren } from "react";
+import { createContext, useContext, useEffect, useMemo, useState, type PropsWithChildren } from "react";
+import { getMe } from "../api/auth";
 import type { LoginResponse, SessionUser } from "../types";
 
 const sessionKey = import.meta.env.VITE_SESSION_STORAGE_KEY || "bpp_auth";
@@ -28,6 +29,40 @@ function readSession(): StoredSession | null {
 
 export function AuthProvider({ children }: PropsWithChildren) {
   const [session, updateSession] = useState<StoredSession | null>(() => readSession());
+
+  // Keep roles/permissions in sync with the server (role changes apply without logging in again).
+  const accessToken = session?.accessToken ?? null;
+  useEffect(() => {
+    if (!accessToken) return;
+    let cancelled = false;
+    const refresh = async () => {
+      try {
+        const fresh = await getMe();
+        if (cancelled) return;
+        updateSession((current) => {
+          if (!current) return current;
+          const old = current.user;
+          const same =
+            JSON.stringify([...(old.roles ?? [])].sort()) === JSON.stringify([...(fresh.roles ?? [])].sort()) &&
+            JSON.stringify([...(old.permissions ?? [])].sort()) === JSON.stringify([...(fresh.permissions ?? [])].sort());
+          if (same) return current;
+          const next = { ...current, user: { ...old, roles: fresh.roles, permissions: fresh.permissions } };
+          sessionStorage.setItem(sessionKey, JSON.stringify(next));
+          return next;
+        });
+      } catch {
+        // Ignore: the normal API error handling deals with expired sessions.
+      }
+    };
+    void refresh();
+    const timer = window.setInterval(refresh, 30000);
+    window.addEventListener("focus", refresh);
+    return () => {
+      cancelled = true;
+      window.clearInterval(timer);
+      window.removeEventListener("focus", refresh);
+    };
+  }, [accessToken]);
 
   const value = useMemo<AuthContextValue>(() => ({
     user: session?.user ?? null,

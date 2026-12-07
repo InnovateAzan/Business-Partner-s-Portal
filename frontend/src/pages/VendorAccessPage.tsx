@@ -1,3 +1,7 @@
+import { Icon } from "../components/Icons";
+import { StatusBadge } from "../components/StatusBadge";
+import { uiConfirm } from "../lib/ui";
+import { ListToolbar } from "../components/ListToolbar";
 import { ActionIconButton } from "../components/ActionIconButton";
 import {
   useEffect,
@@ -320,15 +324,18 @@ const [
     setEditSaving,
   ] = useState(false);
 
-  const filteredAccessRows = useMemo(() => {
-    if (statusFilter === "ALL") {
-      return accessRows;
-    }
+  const [accessSearch, setAccessSearch] = useState("");
 
-    return accessRows.filter(
-      (row) => getAccountStatus(row).toUpperCase() === statusFilter
-    );
-  }, [accessRows, statusFilter]);
+  const filteredAccessRows = useMemo(() => {
+    const q = accessSearch.trim().toLowerCase();
+    return accessRows.filter((row) => {
+      if (statusFilter !== "ALL" && getAccountStatus(row).toUpperCase() !== statusFilter) return false;
+      if (!q) return true;
+      return Object.values(row as Record<string, unknown>).some(
+        (v) => (typeof v === "string" || typeof v === "number") && String(v).toLowerCase().includes(q)
+      );
+    });
+  }, [accessRows, statusFilter, accessSearch]);
 
   // ============================================================
   // LOAD EXISTING
@@ -912,7 +919,7 @@ const [
   }
 
   async function resendSetupEmail(row: ExistingVendorAccess) {
-    if (!window.confirm(`Send a password setup email to ${row.email}?`)) return;
+    if (!await uiConfirm(`Send a password setup email to ${row.email}?`)) return;
     setPageError("");
     setPageSuccess("");
     try {
@@ -973,7 +980,7 @@ const [
   const safeVendorPage = Math.min(vendorPage, vendorPageCount);
   const visibleVendorRows = filteredAccessRows.slice((safeVendorPage - 1) * 10, safeVendorPage * 10);
 
-  useEffect(() => { setVendorPage(1); }, [statusFilter]);
+  useEffect(() => { setVendorPage(1); }, [statusFilter, accessSearch]);
 
   return (
     <>
@@ -983,13 +990,6 @@ const [
             <h2>
               Vendor Portal Access
             </h2>
-
-            <p>
-              Oracle EBS remains the
-              vendor master. This page
-              manages portal access and
-              portal contact details.
-            </p>
           </div>
 
           <div
@@ -1001,39 +1001,22 @@ const [
               flexWrap: "wrap",
             }}
           >
-            <select
-              value={statusFilter}
-              onChange={(event) => setStatusFilter(event.target.value)}
-              aria-label="Filter vendor access by status"
-              style={{
-                minWidth: 150,
-                height: 42,
-                border: "1px solid #d7e0db",
-                borderRadius: 8,
-                padding: "0 12px",
-                background: "#fff",
-              }}
-            >
-              <option value="ALL">Status: All</option>
-              <option value="ENABLED">Enabled</option>
-              <option value="DISABLED">Disabled</option>
-              <option value="LOCKED">Locked</option>
-            </select>
-
-            <button
-              type="button"
-              className="secondary-btn bpp-export-btn"
-              onClick={exportVendorAccess}
-            >
-              Export
-            </button>
+            <div style={{ flex: "0 0 auto", maxWidth: "none" }}>
+              <ListToolbar
+                searchValue={accessSearch}
+                onSearchChange={setAccessSearch}
+                searchPlaceholder="Search vendor, Oracle ID or email..."
+                filters={[{ key: "status", label: "Status", value: statusFilter === "ALL" ? "" : statusFilter, onChange: (v) => setStatusFilter(v || "ALL"), allLabel: "All Status", options: [{ value: "ENABLED", label: "Enabled" }, { value: "DISABLED", label: "Disabled" }, { value: "LOCKED", label: "Locked" }] }]}
+                onExport={exportVendorAccess}
+              />
+            </div>
 
             <button
               type="button"
               className="primary-btn vendor-add-btn"
               onClick={openDrawer}
             >
-              <span>＋</span>
+              <span><Icon name="plus" size={15} /></span>
               Add Vendor
             </button>
           </div>
@@ -1092,7 +1075,7 @@ const [
                   {visibleVendorRows.map(
                     (row) => (
                       <tr
-                        key={`${row.vendorId}-${row.userId}`}
+                        key={`${row.vendorId}-${row.userId}`} onDoubleClick={() => openEditVendor(row)} style={{ cursor: "pointer" }}
                       >
                         <td>
                           <strong>
@@ -1113,17 +1096,7 @@ const [
                         </td>
 
                         <td>
-                          <span
-                            className={`status ${
-                              getAccountStatus(row) === "Locked"
-                                ? "orange"
-                                : getAccountStatus(row) === "Enabled"
-                                  ? "green"
-                                  : "red"
-                            }`}
-                          >
-                            {getAccountStatus(row)}
-                          </span>
+                          <StatusBadge status={getAccountStatus(row)} tone={getAccountStatus(row) === "Locked" ? "warning" : getAccountStatus(row) === "Enabled" ? "success" : "danger"} />
                         </td>
 
                         <td>
@@ -1250,17 +1223,7 @@ const [
                 <div className="user-account-status-head">
                   <div>
                     <strong>Account Status</strong>
-                    <span
-                      className={`status ${
-                        getAccountStatus(editRow) === "Locked"
-                          ? "orange"
-                          : getAccountStatus(editRow) === "Enabled"
-                            ? "green"
-                            : "red"
-                      }`}
-                    >
-                      {getAccountStatus(editRow)}
-                    </span>
+                    <StatusBadge status={String((getAccountStatus(editRow)) || "")} />
                   </div>
                 </div>
 
@@ -1276,14 +1239,8 @@ const [
                 </div>
               </div>
 
-              <div
-                style={{
-                  display: "flex",
-                  flexWrap: "wrap",
-                  gap: 10,
-                  paddingTop: 4,
-                }}
-              >
+              <div className="admin-modal-actions">
+                <div className="modal-actions-left">
                 {editRow.isLocked && (
                   <button
                     type="button"
@@ -1323,8 +1280,6 @@ const [
                   Delete Access
                 </button>
               </div>
-
-              <div className="admin-modal-actions">
                 <button
                   type="button"
                   className="secondary-btn"
@@ -1644,9 +1599,7 @@ const [
                     </dt>
 
                     <dd>
-                      <span className="status green">
-                        Available
-                      </span>
+                      <StatusBadge status="Available" />
                     </dd>
                   </dl>
 

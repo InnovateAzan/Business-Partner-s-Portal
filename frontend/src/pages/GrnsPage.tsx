@@ -1,3 +1,5 @@
+import { StatusBadge } from "../components/StatusBadge";
+import { DATE_SORT_OPTIONS, sortRowsByDate, type DateSort } from "../lib/sortRows";
 import { RecordsPagination, useRecordsPagination } from "../components/RecordsPagination";
 import {
   useEffect,
@@ -20,6 +22,7 @@ import type {
 import {
   exportRowsToCsv,
 } from "../utils/exportCsv";
+import { buildSearchText, matchesSearch } from "../lib/searchText";
 
 const label = (
   status?: string | null
@@ -324,7 +327,8 @@ export function GrnsPage() {
       []
     );
 
-  const filteredRows =
+  const [sortOrder, setSortOrder] = useState<DateSort>("newest");
+  const filteredRowsRaw =
     useMemo(() => {
       const query =
         search
@@ -357,9 +361,7 @@ export function GrnsPage() {
           return (
             (
               !query ||
-              visibleText.includes(
-                query
-              )
+              matchesSearch(visibleText, query)
             )
             &&
             (
@@ -385,6 +387,7 @@ export function GrnsPage() {
       fromDate,
       toDate,
     ]);
+  const filteredRows = useMemo(() => sortRowsByDate(filteredRowsRaw, sortOrder, (row: any) => row.receiptDate), [filteredRowsRaw, sortOrder]);
 
   function exportCurrentRows() {
     exportRowsToCsv(
@@ -426,16 +429,12 @@ export function GrnsPage() {
           <h2>
             GRNs & QC Status
           </h2>
-
-          <p>
-            Available GRNs from
-            Oracle EBS. Pending
-            quality inspection is
-            clearly highlighted.
-          </p>
         </div>
 
         <DataTableToolbar
+            sortValue={sortOrder}
+            onSortChange={(value) => setSortOrder(value as DateSort)}
+            sortOptions={DATE_SORT_OPTIONS}
           searchValue={search}
           onSearchChange={
             setSearch
@@ -547,15 +546,9 @@ export function GrnsPage() {
                 </td>
 
                 <td>
-                  <span
-                    className={`status ${statusClass(
+                  <StatusBadge status={String((label(
                       row.inspectionStatus
-                    )}`}
-                  >
-                    {label(
-                      row.inspectionStatus
-                    )}
-                  </span>
+                    )) || "")} />
                 </td>
               </tr>
             )

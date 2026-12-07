@@ -1,3 +1,5 @@
+import { StatusBadge } from "../components/StatusBadge";
+import { Icon } from "../components/Icons";
 import {
   useEffect,
   useMemo,
@@ -343,7 +345,8 @@ function UploadDropZone({
       }}
     >
       <div className="invoice-upload-title">
-        {title}
+        {String(title).replace(/\s*\*\s*$/, "")}
+        {/\*\s*$/.test(String(title)) && <span className="req-star">*</span>}
       </div>
 
       <label className="invoice-upload-dropzone">
@@ -2013,7 +2016,7 @@ export function SubmitInvoicePage() {
                 )
               }
             >
-              ← Back
+              <Icon name="arrow-left" size={15} /> Back
             </button>
           )}
 
@@ -2023,18 +2026,11 @@ export function SubmitInvoicePage() {
               : "Submit Invoice"}
           </h2>
 
-          <p>
-            {isResubmit
-              ? "Returned invoice history is preserved; this creates a new status-history event."
-              : "Select one or more POs and eligible GRNs. Finance review remains in Oracle EBS."}
-          </p>
         </div>
 
-        <span className="status blue">
-          {isResubmit
+        <StatusBadge status={(isResubmit
             ? "Returned → Resubmit"
-            : "Vendor Submission"}
-        </span>
+            : "Vendor Submission")} />
       </div>
 
       {error && (
@@ -2182,7 +2178,7 @@ export function SubmitInvoicePage() {
                             }`}
                           >
                             {checked
-                              ? "✓"
+                              ? <Icon name="tick" size={12} />
                               : ""}
                           </span>
 
@@ -2304,9 +2300,9 @@ export function SubmitInvoicePage() {
         </label>
 
         <label>
-          <span style={{ display: "inline-block", whiteSpace: "nowrap" }}>Amount <span style={{ color: "#dc2626", fontWeight: 600 }}>(Excluding Applicable Tax)</span></span>
+          <span className="fld-label">Amount <em className="fld-note">Excluding Applicable Tax</em></span>
 
-          <input
+          <span className="amt-wrap"><input
             type="text"
             inputMode="decimal"
             autoComplete="off"
@@ -2320,7 +2316,7 @@ export function SubmitInvoicePage() {
                 setInvoiceAmount(Number(invoiceAmount).toFixed(2));
               }
             }}
-          />
+          /><b className="amt-cur">PKR</b></span>
 
 
         </label>
@@ -2451,9 +2447,7 @@ export function SubmitInvoicePage() {
                   </small>
                 </div>
 
-                <span className="status green">
-                  Available
-                </span>
+                <StatusBadge status="Available" />
               </label>
             )
           )}

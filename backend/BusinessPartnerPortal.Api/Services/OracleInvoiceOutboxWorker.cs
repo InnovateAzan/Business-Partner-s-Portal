@@ -1016,6 +1016,7 @@ public sealed class OracleInvoiceOutboxWorker(
             Guid invoiceId,
             CancellationToken ct)
     {
+
         var row =
             await (
                 from invoice

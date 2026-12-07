@@ -1,3 +1,7 @@
+import { StatusBadge } from "../components/StatusBadge";
+import { useGlobalFilter, statusKey as gfStatusKey, ageBucketKey as gfAgeKey } from "../lib/globalFilter";
+import { toast, uiConfirm } from "../lib/ui";
+import { DATE_SORT_OPTIONS, sortRowsByDate, type DateSort } from "../lib/sortRows";
 import { ActionIconButton, ActionGlyph } from "../components/ActionIconButton";
 import { RecordsPagination, useRecordsPagination } from "../components/RecordsPagination";
 import { useEffect, useMemo, useState } from "react";
@@ -16,6 +20,7 @@ import { DataTableToolbar } from "../components/DataTableToolbar";
 import type { PortalInvoice, OracleInvoice } from "../types";
 import type { InvoiceDocumentDto } from "../api/portal";
 import { exportRowsToCsv } from "../utils/exportCsv";
+import { buildSearchText, matchesSearch } from "../lib/searchText";
 
 type InvoicePresentation = {
   status: string;
@@ -195,6 +200,7 @@ export function RequestHistoryPage() {
   };
   const [search, setSearch] = useState("");
   const [statusFilter, setStatusFilter] = useState("");
+  const gf = useGlobalFilter();
 
   const navigate = useNavigate();
   const [searchParams, setSearchParams] = useSearchParams();
@@ -282,7 +288,8 @@ export function RequestHistoryPage() {
       }));
   }, [rows]);
 
-  const filteredRows = useMemo(() => {
+  const [sortOrder, setSortOrder] = useState<DateSort>("newest");
+  const filteredRowsRaw = useMemo(() => {
     const query = search.trim().toLowerCase();
 
     return rows.filter((row) => {
@@ -303,13 +310,15 @@ export function RequestHistoryPage() {
 
       return (
         (!query ||
-          visibleText.includes(query)) &&
+          matchesSearch(visibleText, query)) &&
         (!statusFilter ||
           row.status.toLowerCase() ===
-            statusFilter.toLowerCase())
+            statusFilter.toLowerCase()) &&
+        (!gf.status || gfStatusKey(row.status) === gf.status)
       );
     });
-  }, [rows, search, statusFilter]);
+  }, [rows, search, statusFilter, gf.status]);
+  const filteredRows = useMemo(() => sortRowsByDate(filteredRowsRaw, sortOrder, (row) => row.invoiceDate), [filteredRowsRaw, sortOrder]);
 
   const recordsPaging = useRecordsPagination(filteredRows.length, [search, statusFilter]);
 
@@ -464,7 +473,7 @@ export function RequestHistoryPage() {
   async function deleteInvoice(
     row: PortalInvoice
   ) {
-    const confirmed = window.confirm(
+    const confirmed = await uiConfirm(
       row.status.toUpperCase() === "DRAFT"
         ? `Delete draft invoice ${row.invoiceNumber}? This cannot be undone.`
         : row.status.toUpperCase() === "CANCELLED"
@@ -490,7 +499,7 @@ export function RequestHistoryPage() {
         )
       );
     } catch (error) {
-      window.alert(error instanceof Error ? error.message : "Could not delete invoice.");
+      toast.error(error instanceof Error ? error.message : "Could not delete invoice.");
     } finally {
       setDeletingId(null);
     }
@@ -501,15 +510,13 @@ export function RequestHistoryPage() {
       <div className="page-card-head invoice-history-head">
         <div>
           <h2>Invoice History</h2>
-
-          <p>
-            Drafts, submissions, returned invoices
-            and resubmission status.
-          </p>
         </div>
 
         <div className="invoice-history-actions">
           <DataTableToolbar
+            sortValue={sortOrder}
+            onSortChange={(value) => setSortOrder(value as DateSort)}
+            sortOptions={DATE_SORT_OPTIONS}
             searchValue={search}
             onSearchChange={setSearch}
             searchPlaceholder="Search Invoices..."
@@ -573,16 +580,10 @@ export function RequestHistoryPage() {
               </td>
 
               <td>
-                <span
-                  className={`status ${statusClass(
-                    row
-                  )}`}
-                >
-                  {presentInvoice(row).status}
-                </span>
+                <StatusBadge status={String((presentInvoice(row).status) || "")} />
               </td>
 
-              <td><span className={`status ${paymentStatusFor(row) === "PAID" ? "green" : paymentStatusFor(row) === "PARTIALLY PAID" ? "orange" : "blue"}`}>{paymentStatusFor(row)}</span></td>
+              <td><StatusBadge status={String((paymentStatusFor(row)) || "")} /></td>
               <td className="invoice-history-description">
                 {row.description || "-"}
               </td>

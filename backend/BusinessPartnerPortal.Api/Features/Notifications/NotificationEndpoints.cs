@@ -6,6 +6,8 @@ namespace BusinessPartnerPortal.Api.Features.Notifications;
 
 public static class NotificationEndpoints
 {
+    private static readonly string[] OracleErrorMarkers = { "oracle", "ora-", "acct date", "open pd", "pl/sql", "adapter" };
+
     public static IEndpointRouteBuilder MapNotificationEndpoints(
         this IEndpointRouteBuilder app)
     {
@@ -85,7 +87,7 @@ public static class NotificationEndpoints
                         {
                             id = r.GetGuid(0),
                             title = r.GetString(1),
-                            message = r.GetString(2),
+                            message = current.UserType == "VENDOR" && OracleErrorMarkers.Any(m => r.GetString(2).Contains(m, StringComparison.OrdinalIgnoreCase)) ? "Your invoice could not be processed. Please contact the Pakistan Cables Finance team." : r.GetString(2),
                             isRead = r.GetBoolean(3),
                             createdAt = r.GetFieldValue<DateTimeOffset>(4),
                             actionUrl = r.IsDBNull(5)

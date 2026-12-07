@@ -46,11 +46,17 @@ public static class DashboardEndpoints
 
 
 
+                var fiscalStart =
+                    DateOnly.FromDateTime(
+                        PakistanFiscalWindow.Start());
+
                 var invoices =
 
                     db.Invoices.Where(
 
-                        x => x.DeletedAt == null);
+                        x => x.DeletedAt == null &&
+                             (x.InvoiceDate == null ||
+                              x.InvoiceDate >= fiscalStart));
 
 
 
@@ -412,6 +418,10 @@ public static class DashboardEndpoints
 
 
 
+                var fiscalStart =
+                    DateOnly.FromDateTime(
+                        PakistanFiscalWindow.Start());
+
                 var invoices =
 
                     await db.Invoices
@@ -424,7 +434,9 @@ public static class DashboardEndpoints
 
                                 x.DeletedAt == null &&
 
-                                x.Status != "DRAFT")
+                                x.Status != "DRAFT" &&
+                                (x.InvoiceDate == null ||
+                                 x.InvoiceDate >= fiscalStart))
 
                         .ToListAsync(ct);
 

@@ -1,4 +1,5 @@
 import axios from "axios";
+import { clearSwrCache, installSwrCache } from "./swrCache";
 
 // ============================================================
 // API BASE URL
@@ -49,6 +50,8 @@ export const api =
         "application/json",
     },
   });
+
+installSwrCache(api);
 
 // ============================================================
 // REQUEST INTERCEPTOR
@@ -102,6 +105,7 @@ api.interceptors.response.use(
       sessionStorage.removeItem(
         sessionKey
       );
+      clearSwrCache();
 
       if (
         !window.location.pathname.startsWith(

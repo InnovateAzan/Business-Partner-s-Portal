@@ -13,6 +13,23 @@ namespace BusinessPartnerPortal.Api.Features.Invoices;
 
 public static class InvoiceEndpoints
 {
+    private const string VendorFailureMessage =
+        "Your invoice could not be processed. Please contact the Pakistan Cables Finance team.";
+
+    /// <summary>
+    /// Vendors must not see raw Oracle errors. The full text stays stored for internal users and logs.
+    /// </summary>
+    private static readonly string[] OracleErrorMarkers =
+    {
+        "oracle", "ora-", "acct date", "open pd", "pl/sql", "adapter"
+    };
+
+    private static string? VendorSafeText(string? text) =>
+        !string.IsNullOrWhiteSpace(text) &&
+        OracleErrorMarkers.Any(m => text.Contains(m, StringComparison.OrdinalIgnoreCase))
+            ? VendorFailureMessage
+            : text;
+
     public static IEndpointRouteBuilder MapInvoiceEndpoints(
         this IEndpointRouteBuilder app)
     {
@@ -38,12 +55,18 @@ public static class InvoiceEndpoints
                         403,
                         "Vendor account mapping is missing.");
 
+                var fiscalStart =
+                    DateOnly.FromDateTime(
+                        PakistanFiscalWindow.Start());
+
                 var rows =
                     await db.Invoices
                         .Where(
                             x =>
                                 x.VendorId == vendorId &&
-                                x.DeletedAt == null)
+                                x.DeletedAt == null &&
+                                (x.InvoiceDate == null ||
+                                 x.InvoiceDate >= fiscalStart))
                         .OrderByDescending(
                             x => x.UpdatedAt)
                         .Select(
@@ -89,8 +112,8 @@ public static class InvoiceEndpoints
 
                             x.InvoiceType,
 
-                            description = x.Description,
-                            remarks = x.Remarks
+                            description = VendorSafeText(x.Description),
+                            remarks = VendorSafeText(x.Remarks)
                         }));
             });
 
@@ -225,8 +248,8 @@ public static class InvoiceEndpoints
                                     })
                                 .ToListAsync(ct),
 
-                        description = invoice.Description,
-                        remarks = invoice.Remarks
+                        description = current.IsAdmin ? invoice.Description : VendorSafeText(invoice.Description),
+                        remarks = current.IsAdmin ? invoice.Remarks : VendorSafeText(invoice.Remarks)
                     });
             });
 
@@ -260,7 +283,7 @@ public static class InvoiceEndpoints
                         "Invoice not found.");
                 }
 
-                return Results.Ok(
+                var history =
                     await db
                         .InvoiceStatusHistory
                         .Where(
@@ -269,7 +292,19 @@ public static class InvoiceEndpoints
                         .OrderBy(
                             x =>
                                 x.ChangedAt)
-                        .ToListAsync(ct));
+                        .ToListAsync(ct);
+
+                if (!current.IsAdmin && current.UserType != "INTERNAL")
+                {
+                    foreach (var h in history)
+                    {
+                        h.Remarks = VendorSafeText(h.Remarks);
+                    }
+
+                    db.ChangeTracker.Clear();
+                }
+
+                return Results.Ok(history);
             });
 
         group.MapPost(

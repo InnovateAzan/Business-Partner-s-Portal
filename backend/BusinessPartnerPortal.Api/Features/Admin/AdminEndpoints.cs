@@ -139,6 +139,122 @@ public static class AdminEndpoints
             });
 
         // =========================================================
+        // ROLE MEMBERS (group-style membership management)
+        // =========================================================
+
+        group.MapGet(
+            "/roles/{roleId:guid}/members",
+            async (
+                Guid roleId,
+                CurrentUser current,
+                AppDbContext db,
+                CancellationToken ct) =>
+            {
+                DemandAdmin(current);
+
+                var role =
+                    await db.Roles.FirstOrDefaultAsync(x => x.Id == roleId, ct)
+                    ?? throw new ApiException(404, "Role not found.");
+
+                var memberIds =
+                    await db.UserRoles
+                        .Where(x => x.RoleId == roleId)
+                        .Select(x => x.UserId)
+                        .ToListAsync(ct);
+
+                var members =
+                    await db.Users
+                        .Where(x => memberIds.Contains(x.Id))
+                        .OrderBy(x => x.FullName)
+                        .Select(x => new { x.Id, x.FullName, x.Email, x.UserType, x.IsActive })
+                        .ToListAsync(ct);
+
+                var candidates =
+                    await db.Users
+                        .Where(x => x.IsActive &&
+                                    x.UserType == "INTERNAL" &&
+                                    !memberIds.Contains(x.Id))
+                        .OrderBy(x => x.FullName)
+                        .Select(x => new { x.Id, x.FullName, x.Email })
+                        .ToListAsync(ct);
+
+                return Results.Ok(
+                    new
+                    {
+                        role = new { role.Id, role.Code, role.Name },
+                        locked = IsMembershipLocked(role),
+                        members,
+                        candidates
+                    });
+            });
+
+        group.MapPost(
+            "/roles/{roleId:guid}/members",
+            async (
+                Guid roleId,
+                RoleMemberRequest request,
+                CurrentUser current,
+                AppDbContext db,
+                CancellationToken ct) =>
+            {
+                DemandAdmin(current);
+
+                var role =
+                    await db.Roles.FirstOrDefaultAsync(x => x.Id == roleId, ct)
+                    ?? throw new ApiException(404, "Role not found.");
+
+                if (IsMembershipLocked(role))
+                    throw new ApiException(400, "Members of this role cannot be changed here.");
+
+                var user =
+                    await db.Users.FirstOrDefaultAsync(x => x.Id == request.UserId, ct)
+                    ?? throw new ApiException(404, "User not found.");
+
+                if (user.UserType != "INTERNAL")
+                    throw new ApiException(400, "Only internal users can be added to a role from here.");
+
+                if (!await db.UserRoles.AnyAsync(x => x.UserId == user.Id && x.RoleId == roleId, ct))
+                {
+                    db.UserRoles.Add(new UserRole { UserId = user.Id, RoleId = roleId });
+                    await db.SaveChangesAsync(ct);
+                    await Audit(db, current.UserId, "ROLE_MEMBER_ADDED", "Role", roleId, ct);
+                }
+
+                return Results.Ok(new { roleId, userId = user.Id });
+            });
+
+        group.MapDelete(
+            "/roles/{roleId:guid}/members/{userId:guid}",
+            async (
+                Guid roleId,
+                Guid userId,
+                CurrentUser current,
+                AppDbContext db,
+                CancellationToken ct) =>
+            {
+                DemandAdmin(current);
+
+                var role =
+                    await db.Roles.FirstOrDefaultAsync(x => x.Id == roleId, ct)
+                    ?? throw new ApiException(404, "Role not found.");
+
+                if (IsMembershipLocked(role))
+                    throw new ApiException(400, "Members of this role cannot be changed here.");
+
+                var link =
+                    await db.UserRoles.FirstOrDefaultAsync(x => x.UserId == userId && x.RoleId == roleId, ct);
+
+                if (link is not null)
+                {
+                    db.UserRoles.Remove(link);
+                    await db.SaveChangesAsync(ct);
+                    await Audit(db, current.UserId, "ROLE_MEMBER_REMOVED", "Role", roleId, ct);
+                }
+
+                return Results.Ok(new { roleId, userId });
+            });
+
+        // =========================================================
         // PERMISSIONS
         // =========================================================
 
@@ -657,6 +773,41 @@ public static class AdminEndpoints
                         id =
                             user.Id
                     });
+            });
+
+        // =========================================================
+        // EMAIL PROVIDER TEST (admin only)
+        // =========================================================
+
+        group.MapPost(
+            "/email/test",
+            async (
+                EmailTestRequest? input,
+                CurrentUser current,
+                AppDbContext db,
+                EmailOtpSender emailSender,
+                CancellationToken ct) =>
+            {
+                DemandAdmin(current);
+
+                var recipient = string.IsNullOrWhiteSpace(input?.To)
+                    ? await db.Users.Where(x => x.Id == current.UserId).Select(x => x.Email).FirstOrDefaultAsync(ct)
+                    : input!.To!.Trim();
+                if (string.IsNullOrWhiteSpace(recipient))
+                    return Results.BadRequest(new { message = "No recipient: pass {\"to\":\"user@example.com\"} or sign in with an account that has an email." });
+
+                object? configuration = null;
+                try
+                {
+                    configuration = emailSender.DescribeConfiguration();
+                    await emailSender.SendTestEmailAsync(recipient, ct);
+                    return Results.Ok(new { message = "Test email was accepted by the configured email provider.", recipient, configuration });
+                }
+                catch (Exception ex) when (ex is not OperationCanceledException)
+                {
+                    // Messages are built without secrets, tokens or links (see GraphMailClient / EmailOtpSender).
+                    return Results.Json(new { message = ex.Message, recipient, configuration }, statusCode: StatusCodes.Status502BadGateway);
+                }
             });
 
         // =========================================================
@@ -1247,6 +1398,11 @@ public static class AdminEndpoints
     // ADMIN ACCESS
     // =============================================================
 
+    private static bool IsMembershipLocked(Role role) =>
+        string.Equals(role.Code, "ADMIN", StringComparison.OrdinalIgnoreCase);
+
+    public sealed record EmailTestRequest(string? To);
+
     private static void DemandAdmin(
         CurrentUser current)
     {
@@ -1405,3 +1561,5 @@ public static class AdminEndpoints
         string Name,
         string Code);
 }
+
+internal sealed record RoleMemberRequest(Guid UserId);

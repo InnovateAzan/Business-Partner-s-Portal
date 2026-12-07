@@ -1,0 +1,83 @@
+/* ---------------------------------------------------------
+   Shared KPI card theme - same look as the Vendor dashboard
+   (white card, coloured top accent, small round icon,
+   compact label and value, subtle hover lift).
+   Applies to Admin, Finance and Supply Chain dashboards.
+--------------------------------------------------------- */
+
+.role-kpi.role-kpi {
+  --kpi-accent: #009c58;
+  position: relative;
+  min-height: 88px !important;
+  padding: 12px !important;
+  gap: 10px !important;
+  background: #ffffff !important;
+  border: 1px solid #e6ebe9 !important;
+  border-top: 3px solid var(--kpi-accent) !important;
+  border-radius: 9px !important;
+  box-shadow: 0 3px 12px rgba(20, 42, 35, 0.045) !important;
+  overflow: hidden;
+  transform: translateY(0);
+  transition: transform 180ms ease, box-shadow 180ms ease;
+}
+
+.role-kpi.role-kpi-card-green,
+.role-kpi.admin-kpi-card.green { --kpi-accent: #00a65a; }
+.role-kpi.role-kpi-card-blue,
+.role-kpi.admin-kpi-card.blue { --kpi-accent: #3b82f6; }
+.role-kpi.role-kpi-card-purple,
+.role-kpi.admin-kpi-card.purple { --kpi-accent: #8050df; }
+.role-kpi.role-kpi-card-orange,
+.role-kpi.admin-kpi-card.orange { --kpi-accent: #f58220; }
+.role-kpi.role-kpi-card-red,
+.role-kpi.admin-kpi-card.red { --kpi-accent: #ef4050; }
+
+.role-kpi.role-kpi .role-kpi-icon {
+  width: 34px !important;
+  height: 34px !important;
+  flex: 0 0 34px !important;
+  border-radius: 50%;
+}
+
+.role-kpi.role-kpi .role-kpi-icon svg {
+  width: 18px;
+  height: 18px;
+}
+
+.role-kpi.role-kpi .role-kpi-icon.green  { background: #dff6e8 !important; color: #18a65c !important; }
+.role-kpi.role-kpi .role-kpi-icon.blue   { background: #dfeeff !important; color: #2f80ed !important; }
+.role-kpi.role-kpi .role-kpi-icon.purple { background: #efe2ff !important; color: #8a4ce8 !important; }
+.role-kpi.role-kpi .role-kpi-icon.orange { background: #ffead0 !important; color: #f08a1b !important; }
+.role-kpi.role-kpi .role-kpi-icon.red    { background: #ffdfe3 !important; color: #eb3f52 !important; }
+
+.role-kpi.role-kpi small {
+  font-size: 11px !important;
+  line-height: 1.25;
+  font-weight: 600;
+  color: #344054;
+}
+
+.role-kpi.role-kpi strong {
+  margin: 4px 0 1px !important;
+  font-size: 22px !important;
+  line-height: 1;
+  font-weight: 800;
+  color: #162033;
+}
+
+.role-kpi.role-kpi p {
+  font-size: 10px;
+  color: #667085;
+}
+
+@media (hover: hover) and (pointer: fine) {
+  .role-kpi.role-kpi:hover {
+    transform: translateY(-3px);
+    box-shadow: 0 9px 22px rgba(20, 42, 35, 0.10) !important;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .role-kpi.role-kpi { transition: none; }
+  .role-kpi.role-kpi:hover { transform: none; }
+}

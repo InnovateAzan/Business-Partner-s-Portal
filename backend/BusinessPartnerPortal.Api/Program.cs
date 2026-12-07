@@ -413,6 +413,10 @@ builder.Services
         EmailOtpSender
     >();
 
+// Microsoft Graph email provider (selected with EMAIL_PROVIDER=GRAPH). The client caches its access token, so it is a singleton.
+builder.Services.AddHttpClient("graph-mail", client => client.Timeout = TimeSpan.FromSeconds(30));
+builder.Services.AddSingleton<BusinessPartnerPortal.Api.Services.GraphMailClient>();
+
 
 // ============================================================
 // ORACLE INVOICE HTTP CLIENT
@@ -642,6 +646,7 @@ app.MapOracleEndpoints();
 
 app.MapDashboardEndpoints();
 app.MapGlDateRevisionEndpoints();
+await GlDateRevisionSchema.EnsureAsync(app.Services);
 
 
 // ============================================================

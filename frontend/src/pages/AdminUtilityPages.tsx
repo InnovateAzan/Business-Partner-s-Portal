@@ -1,8 +1,11 @@
+import { StatusBadge } from "../components/StatusBadge";
+import { ListToolbar } from "../components/ListToolbar";
 import { RecordsPagination, useRecordsPagination } from "../components/RecordsPagination";
 import { useEffect, useMemo, useState } from "react";
 import { api } from "../api/client";
 import { getAuditLogs } from "../api/portal";
 import { exportRowsToCsv } from "../utils/exportCsv";
+import { matchesSearch } from "../lib/searchText";
 
 export function UserManagementPage() {
   const [rows, setRows] = useState<any[]>([]);
@@ -181,17 +184,9 @@ export function UserManagementPage() {
               <td>{x.userType}</td>
 
               <td>
-                <span
-                  className={`status ${
-                    x.isActive
-                      ? "green"
-                      : "red"
-                  }`}
-                >
-                  {x.isActive
+                <StatusBadge status={(x.isActive
                     ? "Active"
-                    : "Disabled"}
-                </span>
+                    : "Disabled")} />
               </td>
 
               <td>
@@ -277,19 +272,10 @@ export function VendorAccessPage() {
               </td>
 
               <td>
-                <span
-                  className={`status ${
-                    x.accessActive &&
-                    x.isActive
-                      ? "green"
-                      : "red"
-                  }`}
-                >
-                  {x.accessActive &&
+                <StatusBadge status={(x.accessActive &&
                   x.isActive
                     ? "Enabled"
-                    : "Disabled"}
-                </span>
+                    : "Disabled")} />
               </td>
 
               <td>
@@ -404,9 +390,7 @@ export function AuditPage() {
 
           if (
             searchText &&
-            !searchableText.includes(
-              searchText
-            )
+            !matchesSearch(searchableText, searchText)
           ) {
             return false;
           }
@@ -542,252 +526,25 @@ export function AuditPage() {
           <h2>
             Audit Logs
           </h2>
-
-          <p className="subtext">
-            Business and security activities recorded across the portal.
-          </p>
         </div>
 
-        <div
-          style={{
-            display:
-              "flex",
-            alignItems:
-              "center",
-            gap:
-              "10px",
-            justifyContent:
-              "flex-end",
-            flexWrap:
-              "wrap"
-          }}
-        >
-          <input
-            type="text"
-            placeholder="Search audit logs..."
-            value={search}
-            onChange={(e) =>
-              setSearch(
-                e.target.value
-              )
+        <div style={{ flex: "0 1 auto", marginLeft: "auto", display: "flex", justifyContent: "flex-end" }}>
+          <ListToolbar
+            searchValue={search}
+            onSearchChange={setSearch}
+            searchPlaceholder="Search audit logs..."
+            filters={[]}
+            extra={
+              <>
+                <label><span>From Date</span><input type="date" value={fromDate} onChange={(e) => { setFromDate(e.target.value); setFromDateDraft(e.target.value); }} /></label>
+                <label><span>To Date</span><input type="date" value={toDate} onChange={(e) => { setToDate(e.target.value); setToDateDraft(e.target.value); }} /></label>
+              </>
             }
-            style={{
-              minWidth:
-                "220px",
-              height:
-                "42px",
-              padding:
-                "0 12px",
-              border:
-                "1px solid #d7dfdb",
-              borderRadius:
-                "8px",
-              outline:
-                "none",
-              background:
-                "#fff"
-            }}
+            extraActiveCount={fromDate || toDate ? 1 : 0}
+            onClearAll={() => { setFromDate(""); setToDate(""); setFromDateDraft(""); setToDateDraft(""); }}
+            onExport={exportAuditLogs}
+            exportDisabled={!filteredRows.length}
           />
-
-          <div
-            style={{
-              position:
-                "relative"
-            }}
-          >
-            <button
-              type="button"
-              className="table-btn"
-              onClick={() =>
-                setShowDateFilter(
-                  !showDateFilter
-                )
-              }
-              style={{
-                height:
-                  "42px",
-                padding:
-                  "0 16px"
-              }}
-            >
-              Date Filter
-            </button>
-
-            {showDateFilter && (
-              <div
-                style={{
-                  position:
-                    "absolute",
-                  top:
-                    "50px",
-                  right:
-                    0,
-                  width:
-                    "270px",
-                  background:
-                    "#ffffff",
-                  border:
-                    "1px solid #dce4df",
-                  borderRadius:
-                    "10px",
-                  boxShadow:
-                    "0 10px 30px rgba(0,0,0,0.12)",
-                  padding:
-                    "14px",
-                  zIndex:
-                    100
-                }}
-              >
-                <div
-                  style={{
-                    marginBottom:
-                      "12px"
-                  }}
-                >
-                  <label
-                    style={{
-                      display:
-                        "block",
-                      fontSize:
-                        "12px",
-                      fontWeight:
-                        600,
-                      marginBottom:
-                        "6px"
-                    }}
-                  >
-                    From Date
-                  </label>
-
-                  <input
-                    type="date"
-                    value={
-                      fromDateDraft
-                    }
-                    onChange={(e) =>
-                      setFromDateDraft(
-                        e.target.value
-                      )
-                    }
-                    style={{
-                      width:
-                        "100%",
-                      height:
-                        "40px",
-                      boxSizing:
-                        "border-box",
-                      padding:
-                        "0 10px",
-                      border:
-                        "1px solid #d7dfdb",
-                      borderRadius:
-                        "8px",
-                      background:
-                        "#ffffff",
-                      outline:
-                        "none"
-                    }}
-                  />
-                </div>
-
-                <div
-                  style={{
-                    marginBottom:
-                      "14px"
-                  }}
-                >
-                  <label
-                    style={{
-                      display:
-                        "block",
-                      fontSize:
-                        "12px",
-                      fontWeight:
-                        600,
-                      marginBottom:
-                        "6px"
-                    }}
-                  >
-                    To Date
-                  </label>
-
-                  <input
-                    type="date"
-                    value={
-                      toDateDraft
-                    }
-                    onChange={(e) =>
-                      setToDateDraft(
-                        e.target.value
-                      )
-                    }
-                    style={{
-                      width:
-                        "100%",
-                      height:
-                        "40px",
-                      boxSizing:
-                        "border-box",
-                      padding:
-                        "0 10px",
-                      border:
-                        "1px solid #d7dfdb",
-                      borderRadius:
-                        "8px",
-                      background:
-                        "#ffffff",
-                      outline:
-                        "none"
-                    }}
-                  />
-                </div>
-
-                <div
-                  style={{
-                    display:
-                      "flex",
-                    justifyContent:
-                      "flex-end",
-                    gap:
-                      "8px"
-                  }}
-                >
-                  <button
-                    type="button"
-                    className="table-btn"
-                    onClick={
-                      clearDateFilter
-                    }
-                  >
-                    Clear
-                  </button>
-
-                  <button
-                    type="button"
-                    className="primary-btn"
-                    onClick={
-                      applyDateFilter
-                    }
-                  >
-                    Apply
-                  </button>
-                </div>
-              </div>
-            )}
-          </div>
-
-          <button
-            type="button"
-            className="primary-btn bpp-export-btn"
-            onClick={
-              exportAuditLogs
-            }
-            disabled={
-              !filteredRows.length
-            }
-          >
-            Export
-          </button>
         </div>
       </div>
 

@@ -8,7 +8,7 @@ export function pakistanFiscalWindowStart(
 
   return new Date(
     fiscalYearStart,
-    3,
+    6,
     1
   );
 }

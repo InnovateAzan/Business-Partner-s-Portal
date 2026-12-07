@@ -523,7 +523,8 @@ public static class OracleEndpoints
                     await oracle
                         .GetInvoicesAsync(
                             oracleVendorId,
-                            ct);
+                            ct,
+                            applyFiscalWindow: true);
 
                 return Results.Ok(
                     invoices);

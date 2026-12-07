@@ -1780,7 +1780,9 @@ public sealed class OracleService(
 
             decimal vendorId,
 
-            CancellationToken ct)
+            CancellationToken ct,
+
+            bool applyFiscalWindow = false)
 
     {
 
@@ -1948,6 +1950,8 @@ public sealed class OracleService(
 
                   :vendorId
 
+              AND (:applyFiscalWindow = 0 OR v.INVOICE_DATE >= :fiscalWindowStart)
+
 
 
             ORDER BY
@@ -1967,6 +1971,27 @@ public sealed class OracleService(
         ).Value =
 
             vendorId;
+
+
+        command.Parameters.Add(
+
+            "applyFiscalWindow",
+
+            OracleDbType.Int32
+
+        ).Value =
+
+            applyFiscalWindow ? 1 : 0;
+
+        command.Parameters.Add(
+
+            "fiscalWindowStart",
+
+            OracleDbType.Date
+
+        ).Value =
+
+            PakistanFiscalWindow.Start();
 
 
 

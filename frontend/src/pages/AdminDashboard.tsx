@@ -1,3 +1,6 @@
+import { StatusBadge } from "../components/StatusBadge";
+import { CountUp, ClickableCard, DonutChart, FilterChips } from "../components/dashboard/CrossFilter";
+import { PageSkeleton } from "../components/PageSkeleton";
 import { useEffect, useMemo, useState } from "react";
 import { Icon } from "../components/Icons";
 import { getLiveDashboard } from "../api/portal";
@@ -51,16 +54,7 @@ function Status({
   value: string;
 }) {
   return (
-    <span
-      className={`role-status ${
-        value === "Inactive" ||
-        value === "Disabled"
-          ? "red"
-          : "green"
-      }`}
-    >
-      {value}
-    </span>
+    <StatusBadge status={String((value) || "")} />
   );
 }
 
@@ -90,9 +84,7 @@ function Kpi({
         <small>{label}</small>
 
         <strong>
-          {Number(
-            value || 0
-          ).toLocaleString()}
+          <CountUp value={Number(value || 0)} />
         </strong>
       </div>
     </div>
@@ -128,6 +120,9 @@ export function AdminDashboard() {
           )
       );
   }, []);
+
+  const [roleFilter, setRoleFilter] = useState("");
+  const titleCase = (v: any) => String(v || "").replaceAll("_", " ").toLowerCase().replace(/\b\w/g, (c) => c.toUpperCase());
 
   const data =
     payload?.admin;
@@ -221,13 +216,11 @@ export function AdminDashboard() {
 
   if (!data) {
     return (
-      <div className="page-card">
-        <p>
-          Loading live dashboard data...
-        </p>
-      </div>
+      <PageSkeleton />
     );
   }
+  const users = (data.recentUsers || []).filter((r: any) => !roleFilter || (r.roles || []).includes(roleFilter));
+  const queue = (data.integrationQueue || []);
 
   const trend =
     data.userTrend ||
@@ -253,6 +246,7 @@ export function AdminDashboard() {
   return (
     <div className="role-dashboard admin-role-dashboard">
       <section className="role-kpis">
+        <ClickableCard active={!roleFilter} onClick={() => setRoleFilter("")}>
         <Kpi
           icon="user"
           label="Total Users"
@@ -262,6 +256,7 @@ export function AdminDashboard() {
           }
           tone="green"
         />
+        </ClickableCard>
 
         <Kpi
           icon="admin"
@@ -293,6 +288,11 @@ export function AdminDashboard() {
           tone="orange"
         />
       </section>
+      <FilterChips
+        chips={roleFilter ? [{ key: "role", label: "Role", value: roleFilter }] : []}
+        onRemove={() => setRoleFilter("")}
+        onClear={() => setRoleFilter("")}
+      />
 
       <section className="admin-analytics-grid">
         <div className="role-panel">
@@ -301,82 +301,13 @@ export function AdminDashboard() {
             (By Role)
           </h3>
 
-          <div className="role-donut-wrap">
-            <div
-              className="role-donut"
-              style={donut}
-            >
-              <div>
-                <strong>
-                  {Number(
-                    data.kpis
-                      ?.totalUsers ||
-                      0
-                  ).toLocaleString()}
-                </strong>
-
-                <span>
-                  Users
-                </span>
-              </div>
-            </div>
-
-            <ul>
-              {(
-                data.roleDistribution ||
-                []
-              )
-                .slice(
-                  0,
-                  6
-                )
-                .map(
-                  (
-                    r: any,
-                    i: number
-                  ) => (
-                    <li
-                      key={
-                        r.code
-                      }
-                    >
-                      <i
-                        style={{
-                          background:
-                            roleColors[
-                              i %
-                                roleColors.length
-                            ],
-                        }}
-                      />
-
-                      {r.name}
-
-                      <b>
-                        {Number(
-                          r.count ||
-                            0
-                        ).toLocaleString()}{" "}
-                        (
-                        {roleTotal
-                          ? (
-                              Number(
-                                r.count ||
-                                  0
-                              ) /
-                              roleTotal *
-                              100
-                            ).toFixed(
-                              1
-                            )
-                          : "0.0"}
-                        %)
-                      </b>
-                    </li>
-                  )
-                )}
-            </ul>
-          </div>
+          <DonutChart
+            segments={(data.roleDistribution || []).slice(0, 6).map((r: any, i: number) => ({ key: r.name, label: r.name, value: Number(r.count || 0), color: roleColors[i % roleColors.length] }))}
+            activeKey={roleFilter}
+            onSelect={setRoleFilter}
+            centerValue={Number(data.kpis?.totalUsers || 0)}
+            centerLabel="Users"
+          />
         </div>
 
         <div className="role-panel">
@@ -483,7 +414,7 @@ export function AdminDashboard() {
                     a.id
                   }
                 >
-                  <span className="activity-icon green">
+                  <span className={`activity-icon ${/fail|error|reject/i.test(String(a.action)) ? "red" : "green"}`}>
                     <Icon
                       name={
                         a.entityType
@@ -498,7 +429,11 @@ export function AdminDashboard() {
                                 "invoice"
                               )
                           ? "invoice"
-                          : "support"
+                          : /fail|error|reject/i.test(String(a.action))
+                          ? "alert"
+                          : /login|auth/i.test(String(a.action))
+                          ? "lock"
+                          : "activity"
                       }
                       size={
                         17
@@ -508,20 +443,14 @@ export function AdminDashboard() {
 
                   <div>
                     <strong>
-                      {String(
-                        a.action ||
-                          "Activity"
-                      ).replaceAll(
-                        "_",
-                        " "
-                      )}
+                      {titleCase(a.action || "Activity")}
                     </strong>
 
                     <small>
                       {a.userName ||
                         a.userEmail ||
                         `${
-                          a.entityType ||
+                          titleCase(a.entityType) ||
                           "Record"
                         }${
                           a.entityId
@@ -586,10 +515,7 @@ export function AdminDashboard() {
             </thead>
 
             <tbody>
-              {(
-                data.recentUsers ||
-                []
-              )
+              {users
                 .slice(
                   0,
                   5
@@ -643,10 +569,7 @@ export function AdminDashboard() {
                   )
                 )}
 
-              {!(
-                data.recentUsers ||
-                []
-              ).length && (
+              {!users.length && (
                 <tr>
                   <td
                     colSpan={
@@ -654,8 +577,7 @@ export function AdminDashboard() {
                     }
                     className="empty"
                   >
-                    No live users
-                    available.
+                    No Users Match This Role.
                   </td>
                 </tr>
               )}
@@ -799,10 +721,7 @@ export function AdminDashboard() {
             </thead>
 
             <tbody>
-              {(
-                data.integrationQueue ||
-                []
-              )
+              {queue
                 .slice(
                   0,
                   6
@@ -817,9 +736,7 @@ export function AdminDashboard() {
                       }
                     >
                       <td>
-                        {
-                          r.process
-                        }
+                        {titleCase(r.process)}
                       </td>
 
                       <td>
@@ -835,9 +752,7 @@ export function AdminDashboard() {
                       </td>
 
                       <td className="text-red">
-                        {
-                          r.failed
-                        }
+                        {Number(r.failed || 0) > 0 ? <StatusBadge status={String((r.failed) || "")} /> : r.failed}
                       </td>
 
                       <td className="text-orange">
@@ -849,10 +764,7 @@ export function AdminDashboard() {
                   )
                 )}
 
-              {!(
-                data.integrationQueue ||
-                []
-              ).length && (
+              {!queue.length && (
                 <tr>
                   <td
                     colSpan={

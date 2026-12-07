@@ -1,3 +1,6 @@
+import { StatusBadge } from "../components/StatusBadge";
+import { toast } from "../lib/ui";
+import { DATE_SORT_OPTIONS, sortRowsByDate, type DateSort } from "../lib/sortRows";
 import { ActionIconButton } from "../components/ActionIconButton";
 import { RecordsPagination, useRecordsPagination } from "../components/RecordsPagination";
 import {
@@ -32,6 +35,7 @@ import type {
 import {
   exportRowsToCsv,
 } from "../utils/exportCsv";
+import { buildSearchText, matchesSearch } from "../lib/searchText";
 
 function invoiceKey(
   row: OracleInvoice
@@ -434,7 +438,8 @@ export function PaymentsPage() {
         }));
     }, [canonicalRows]);
 
-  const filteredRows =
+  const [sortOrder, setSortOrder] = useState<DateSort>("newest");
+  const filteredRowsRaw =
     useMemo(() => {
       const query =
         search
@@ -474,9 +479,7 @@ export function PaymentsPage() {
           return (
             (
               !query ||
-              visibleText.includes(
-                query
-              )
+              matchesSearch(visibleText, query)
             )
             &&
             (
@@ -495,6 +498,7 @@ export function PaymentsPage() {
       search,
       statusFilter,
     ]);
+  const filteredRows = useMemo(() => sortRowsByDate(filteredRowsRaw, sortOrder, (row: any) => row.invoiceDate), [filteredRowsRaw, sortOrder]);
 
   function exportPayments() {
     exportRowsToCsv(
@@ -577,7 +581,7 @@ export function PaymentsPage() {
         document
       );
     } catch (err: any) {
-      window.alert(
+      toast.error(
         err?.response?.data?.message ||
           err?.message ||
           "Unable to open document."
@@ -599,7 +603,7 @@ export function PaymentsPage() {
         document
       );
     } catch (err: any) {
-      window.alert(
+      toast.error(
         err?.response?.data?.message ||
           err?.message ||
           "Unable to download document."
@@ -689,13 +693,15 @@ export function PaymentsPage() {
           <h2>
             Payments
           </h2>
-
-          <p>
-            Read-only payment status synchronized from Oracle EBS.
-          </p>
         </div>
 
         <DataTableToolbar
+
+          sortValue={sortOrder}
+
+          onSortChange={(value) => setSortOrder(value as DateSort)}
+
+          sortOptions={DATE_SORT_OPTIONS}
           searchValue={search}
           onSearchChange={setSearch}
           searchPlaceholder="Search Payments..."
@@ -776,15 +782,8 @@ export function PaymentsPage() {
                 </td>
 
                 <td>
-                  <span
-                    className={`status ${statusClass(
-                      row.paymentStatus ||
-                        "Pending"
-                    )}`}
-                  >
-                    {row.paymentStatus ||
-                      "Pending"}
-                  </span>
+                  <StatusBadge status={String((row.paymentStatus ||
+                      "Pending") || "")} />
                 </td>
 
                 <td>

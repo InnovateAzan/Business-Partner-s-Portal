@@ -1,3 +1,4 @@
+import { Icon } from "../components/Icons";
 import {
   useEffect,
   useMemo,
@@ -345,7 +346,7 @@ export function SetPasswordPage() {
       <main className="set-password-page">
         <section className="set-password-card set-password-success">
           <div className="set-password-success-icon">
-            ✓
+            <Icon name="tick" size={22} />
           </div>
 
           <h1>
@@ -496,8 +497,8 @@ export function SetPasswordPage() {
             >
               <span>
                 {passwordRules.length
-                  ? "✓"
-                  : "○"}
+                  ? <Icon name="tick" size={12} />
+                  : <Icon name="circle" size={12} />}
               </span>
 
               Minimum 8 characters
@@ -512,8 +513,8 @@ export function SetPasswordPage() {
             >
               <span>
                 {passwordRules.uppercase
-                  ? "✓"
-                  : "○"}
+                  ? <Icon name="tick" size={12} />
+                  : <Icon name="circle" size={12} />}
               </span>
 
               At least one uppercase letter
@@ -528,8 +529,8 @@ export function SetPasswordPage() {
             >
               <span>
                 {passwordRules.lowercase
-                  ? "✓"
-                  : "○"}
+                  ? <Icon name="tick" size={12} />
+                  : <Icon name="circle" size={12} />}
               </span>
 
               At least one lowercase letter
@@ -544,8 +545,8 @@ export function SetPasswordPage() {
             >
               <span>
                 {passwordRules.number
-                  ? "✓"
-                  : "○"}
+                  ? <Icon name="tick" size={12} />
+                  : <Icon name="circle" size={12} />}
               </span>
 
               At least one number
@@ -620,7 +621,7 @@ export function SetPasswordPage() {
               }
             >
               {passwordsMatch
-                ? "✓ Passwords match"
+                ? <><Icon name="tick" size={13} /> Passwords match</>
                 : "Passwords do not match"}
             </div>
           )}

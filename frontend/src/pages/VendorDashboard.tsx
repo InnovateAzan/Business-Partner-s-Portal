@@ -1,3 +1,6 @@
+import { useGlobalFilter, setGlobalFilter, statusKey as gfStatusKey } from "../lib/globalFilter";
+import { StatusBadge } from "../components/StatusBadge";
+import { DonutChart, FilterChips, BarList } from "../components/dashboard/CrossFilter";
 import { useEffect, useMemo, useState } from "react";
 import { Link } from "react-router-dom";
 
@@ -16,10 +19,6 @@ import type {
   OracleSupplier,
   PortalInvoice,
 } from "../types";
-
-import {
-  formatPakistanFiscalWindowStart,
-} from "../utils/pakistanFiscalWindow";
 
 // ============================================================
 // HELPERS
@@ -198,6 +197,8 @@ const dashboardInvoiceStatus = (
 // PAGE
 // ============================================================
 
+const KPI_STATUS: Record<string, string> = { "Invoices Paid": "Paid", "Invoices Returned": "Returned", "Invoices Cancelled": "Cancelled", "Invoices Submitted": "" };
+
 export function VendorDashboard() {
   const [
     supplier,
@@ -240,16 +241,13 @@ export function VendorDashboard() {
   // ============================================================
   // FISCAL WINDOW DISPLAY
   // FY starts 01-Jul.
-  // Previous 3 months are included, so display starts 01-Apr.
-  // Example FY 2026-27 => Data from 01 Apr 2026
+  // Data starts at the beginning of the fiscal year (01-Jul).
+  // Example FY 2026-27 => Data from 01 Jul 2026
   // ============================================================
-
-  const dataFromDate =
-    useMemo(
-      () =>
-        formatPakistanFiscalWindowStart(),
-      []
-    );
+  const [statusFilter, setStatusFilterRaw] = useState("");
+  const gf = useGlobalFilter();
+  const setStatusFilter = (v: string) => { setStatusFilterRaw(v); setGlobalFilter({ status: v ? gfStatusKey(v) : "" }); };
+  useEffect(() => { if (!gf.status) setStatusFilterRaw(""); }, [gf.status]);
 
   // ============================================================
   // LOAD DASHBOARD DATA
@@ -455,6 +453,19 @@ export function VendorDashboard() {
       0
     );
 
+  const statusKey = (x: any) => {
+    const paymentPaid = String(x.paymentStatus || "").toUpperCase().includes("PAID");
+    const a = String(x.approvalStatus || "").toUpperCase();
+    if (paymentPaid) return "Paid";
+    if (a.includes("RETURN")) return "Returned";
+    if (a.includes("CANCEL")) return "Cancelled";
+    if (a.includes("PEND")) return "Pending Finance";
+    return "Submitted";
+  };
+  const statusColors: Record<string, string> = { Submitted: "#2563eb", "Pending Finance": "#f59e0b", Returned: "#ef4444", Paid: "#16a34a", Cancelled: "#94a3b8" };
+  const statusSegments = Object.keys(statusColors).map((k) => ({ key: k, label: k, color: statusColors[k], value: invoices.filter((x) => statusKey(x) === k).length }));
+  const filteredInvoices = invoices.filter((x) => !statusFilter || statusKey(x) === statusFilter);
+
   // ============================================================
   // RENDER
   // ============================================================
@@ -470,25 +481,6 @@ export function VendorDashboard() {
       {/* ========================================================
           DATA VISIBILITY + LAST UPDATED
       ======================================================== */}
-
-      <div className="last-update">
-        <span>
-          Data from{" "}
-          <strong>
-            {dataFromDate}
-          </strong>
-        </span>
-
-        <span>
-          {" "}
-          |{" "}
-        </span>
-
-        <span>
-          Last updated:{" "}
-          {new Date().toLocaleString()}
-        </span>
-      </div>
 
       {/* ========================================================
           KPI CARDS
@@ -628,12 +620,15 @@ export function VendorDashboard() {
             ]
           ) => (
             <div
-              className={`kpi-v2 kpi-${c}`}
+              className={`kpi-v2 kpi-${c} ${KPI_STATUS[String(l)] !== undefined ? "kpi-click" : ""} ${KPI_STATUS[String(l)] && statusFilter === KPI_STATUS[String(l)] ? "on" : ""}`}
               key={
                 String(
                   l
                 )
               }
+            role={KPI_STATUS[String(l)] !== undefined ? "button" : undefined}
+              tabIndex={KPI_STATUS[String(l)] !== undefined ? 0 : undefined}
+              onClick={() => { const k = KPI_STATUS[String(l)]; if (k !== undefined) setStatusFilter(statusFilter === k ? "" : k); }}
             >
               <span
                 className={`kpi-round ${c}`}
@@ -682,104 +677,9 @@ export function VendorDashboard() {
             Invoice Status Overview
           </h3>
 
-          <div className="overview-body">
-            <div className="donut">
-              <div>
-                <strong>
-                  {
-                    invoices.length
-                  }
-                </strong>
-
-                <span>
-                  Total Invoices
-                </span>
-              </div>
-            </div>
-
-            <ul>
-              {[
-                [
-                  "Submitted",
-
-                  invoices.filter(
-                    (
-                      x
-                    ) =>
-                      (
-                        x.approvalStatus ||
-                        ""
-                      )
-                        .toUpperCase()
-                        .includes(
-                          "SUBMIT"
-                        )
-                  ).length,
-                ],
-
-                [
-                  "Pending Finance",
-
-                  invoices.filter(
-                    (
-                      x
-                    ) =>
-                      (
-                        x.approvalStatus ||
-                        ""
-                      )
-                        .toUpperCase()
-                        .includes(
-                          "PEND"
-                        )
-                  ).length,
-                ],
-
-                [
-                  "Returned",
-                  returned.length,
-                ],
-
-                [
-                  "Paid",
-                  paid.length,
-                ],
-
-                [
-                  "Cancelled",
-                  cancelled.length,
-                ],
-              ].map(
-                (
-                  [
-                    l,
-                    n,
-                  ]
-                ) => (
-                  <li
-                    key={
-                      String(
-                        l
-                      )
-                    }
-                  >
-                    <i />
-
-                    <span>
-                      {l}
-                    </span>
-
-                    <b>
-                      {n}
-                    </b>
-                  </li>
-                )
-              )}
-            </ul>
-          </div>
-
+          <DonutChart segments={statusSegments} activeKey={statusFilter} onSelect={setStatusFilter} centerValue={invoices.length} centerLabel="Total Invoices" />
           <Link to="/invoices">
-            View Invoice History →
+            View Invoice History <Icon name="arrow-right" size={14} />
           </Link>
         </div>
 
@@ -796,7 +696,7 @@ export function VendorDashboard() {
             </h3>
 
             <Link to="/invoices">
-              View All →
+              View All <Icon name="arrow-right" size={14} />
             </Link>
           </div>
 
@@ -826,7 +726,7 @@ export function VendorDashboard() {
             </thead>
 
             <tbody>
-              {invoices
+              {filteredInvoices
                 .slice(
                   0,
                   5
@@ -865,26 +765,12 @@ export function VendorDashboard() {
                         </td>
 
                         <td>
-                          <span
-                            className={`status ${statusClass(
-                              dashboardStatus
-                            )}`}
-                          >
-                            {
-                              dashboardStatus
-                            }
-                          </span>
+                          <StatusBadge status={String((dashboardStatus) || "")} />
                         </td>
 
                         <td>
-                          <span
-                            className={`status ${statusClass(
-                              x.paymentStatus
-                            )}`}
-                          >
-                            {x.paymentStatus ||
-                              "Pending"}
-                          </span>
+                          <StatusBadge status={String((x.paymentStatus ||
+                              "Pending") || "")} />
                         </td>
                       </tr>
                     );
@@ -924,7 +810,7 @@ export function VendorDashboard() {
             </h3>
 
             <Link to="/purchase-orders">
-              View All →
+              View All <Icon name="arrow-right" size={14} />
             </Link>
           </div>
 
@@ -973,14 +859,8 @@ export function VendorDashboard() {
                       </td>
 
                       <td>
-                        <span
-                          className={`status ${statusClass(
-                            x.poStatus
-                          )}`}
-                        >
-                          {x.poStatus ||
-                            "Open"}
-                        </span>
+                        <StatusBadge status={String((x.poStatus ||
+                            "Open") || "")} />
                       </td>
 
                       <td>
@@ -1014,7 +894,7 @@ export function VendorDashboard() {
             </h3>
 
             <Link to="/grns">
-              View All →
+              View All <Icon name="arrow-right" size={14} />
             </Link>
           </div>
 
@@ -1072,17 +952,9 @@ export function VendorDashboard() {
                       </td>
 
                       <td>
-                        <span
-                          className={`status ${statusClass(
-                            qcLabel(
-                              x.inspectionStatus
-                            )
-                          )}`}
-                        >
-                          {qcLabel(
+                        <StatusBadge status={String((qcLabel(
                             x.inspectionStatus
-                          )}
-                        </span>
+                          )) || "")} />
                       </td>
                     </tr>
                   )
@@ -1095,9 +967,9 @@ export function VendorDashboard() {
             CREATE INVOICE
         ====================================================== */}
 
-        <div className="panel create-card">
+        <div className="panel create-card compact">
           <div className="doc-plus">
-            ＋
+            <Icon name="file" size={26} />
           </div>
 
           <h3>
@@ -1114,7 +986,7 @@ export function VendorDashboard() {
             className="primary-btn"
             to="/invoices/new"
           >
-            ＋ Create New Invoice
+            <Icon name="plus" size={16} /> Create New Invoice
           </Link>
         </div>
       </section>
@@ -1135,7 +1007,7 @@ export function VendorDashboard() {
             </h3>
 
             <Link to="/payments">
-              View All →
+              View All <Icon name="arrow-right" size={14} />
             </Link>
           </div>
 
@@ -1232,14 +1104,8 @@ export function VendorDashboard() {
                       </td>
 
                       <td>
-                        <span
-                          className={`status ${statusClass(
-                            x.paymentStatus
-                          )}`}
-                        >
-                          {x.paymentStatus ||
-                            "Pending"}
-                        </span>
+                        <StatusBadge status={String((x.paymentStatus ||
+                            "Pending") || "")} />
                       </td>
                     </tr>
                   )
@@ -1307,7 +1173,7 @@ export function VendorDashboard() {
             to="/vendor-profile"
             className="secondary-btn"
           >
-            View Profile →
+            View Profile <Icon name="arrow-right" size={14} />
           </Link>
         </div>
       </section>

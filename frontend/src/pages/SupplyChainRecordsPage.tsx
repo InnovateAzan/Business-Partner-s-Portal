@@ -1,3 +1,6 @@
+import { StatusBadge } from "../components/StatusBadge";
+import { ListToolbar } from "../components/ListToolbar";
+import { PageSkeleton } from "../components/PageSkeleton";
 import {
   useEffect,
   useMemo,
@@ -20,6 +23,7 @@ import {
 import {
   exportRowsToCsv,
 } from "../utils/exportCsv";
+import { buildSearchText, matchesSearch } from "../lib/searchText";
 
 type PageKind =
   | "po"
@@ -189,11 +193,7 @@ function StatusPill({
           : "green";
 
   return (
-    <span
-      className={`role-status ${className}`}
-    >
-      {value || "-"}
-    </span>
+    <StatusBadge status={String((value || "-") || "")} />
   );
 }
 
@@ -458,9 +458,7 @@ export function SupplyChainRecordsPage({
               ) &&
               (
                 !query ||
-                searchable.includes(
-                  query
-                )
+                matchesSearch(searchable, query)
               )
             );
           }
@@ -513,11 +511,7 @@ export function SupplyChainRecordsPage({
 
   if (!data) {
     return (
-      <div className="page-card">
-        <p>
-          Loading live Supply Chain data...
-        </p>
-      </div>
+      <PageSkeleton />
     );
   }
 
@@ -660,298 +654,76 @@ export function SupplyChainRecordsPage({
           <h2>
             {config.title}
           </h2>
-
-          <p>
-            {config.description}
-          </p>
         </div>
 
-        {kind === "onboarded" ? (
-          <div className="data-toolbar">
-            <input
-              className="data-toolbar-search"
-              type="search"
-              value={search}
-              onChange={(event) => setSearch(event.target.value)}
-              placeholder="Search vendors..."
-              aria-label="Search vendors"
-            />
-
-            <select
-              className="data-toolbar-select"
-              value={vendor}
-              onChange={(event) => setVendor(event.target.value)}
-              aria-label="Vendor filter"
-            >
-              <option value="">Vendor: All</option>
-              {vendors.map((value) => (
-                <option key={value} value={value}>
-                  {value}
-                </option>
-              ))}
-            </select>
-
-            <select
-              className="data-toolbar-select"
-              value={status}
-              onChange={(event) => setStatus(event.target.value)}
-              aria-label="Status filter"
-            >
-              <option value="">Status: All</option>
-              {statuses.map((value) => (
-                <option key={value} value={value}>
-                  {value}
-                </option>
-              ))}
-            </select>
-
-            <div className="date-filter-wrap" ref={dateFilterRef}>
-              <button
-                type="button"
-                className={`data-toolbar-btn ${from || to ? "active" : ""}`}
-                onClick={() => setDateFilterOpen((current) => !current)}
-              >
-                Date Filter
-              </button>
-
-              {dateFilterOpen && (
-                <div className="date-filter-popup">
-                  <label>
-                    From Date
-                    <input
-                      type="date"
-                      value={draftFrom}
-                      onClick={(event) => openDatePicker(event.currentTarget)}
-                      onChange={(event) => setDraftFrom(event.target.value)}
-                    />
-                  </label>
-
-                  <label>
-                    To Date
-                    <input
-                      type="date"
-                      value={draftTo}
-                      onClick={(event) => openDatePicker(event.currentTarget)}
-                      onChange={(event) => setDraftTo(event.target.value)}
-                    />
-                  </label>
-
-                  <div className="date-filter-actions">
-                    <button
-                      type="button"
-                      className="secondary-btn"
-                      onClick={() => {
-                        setDraftFrom("");
-                        setDraftTo("");
-                        setFrom("");
-                        setTo("");
-                        setApplied((current) => ({
-                          ...current,
-                          from: "",
-                          to: "",
-                        }));
-                        setDateFilterOpen(false);
-                      }}
-                    >
-                      Clear
-                    </button>
-
-                    <button
-                      type="button"
-                      className="primary-btn"
-                      onClick={() => {
-                        setFrom(draftFrom);
-                        setTo(draftTo);
-                        setApplied((current) => ({
-                          ...current,
-                          from: draftFrom,
-                          to: draftTo,
-                        }));
-                        setDateFilterOpen(false);
-                      }}
-                    >
-                      Apply
-                    </button>
-                  </div>
-                </div>
-              )}
-            </div>
-
-            <button
-              type="button"
-              className="data-toolbar-btn export-btn bpp-export-btn"
-              onClick={exportRows}
-            >
-              Export
-            </button>
-          </div>
-        ) : (
-          <button
-            type="button"
-            className="primary-btn bpp-export-btn"
-            onClick={exportRows}
-          >
-            Export to Excel
-          </button>
-        )}
       </div>
-
-      {kind !== "onboarded" && (
-        <div className="role-filters supply-records-filters">
-
-        <label>
-          <span>
-            From Date
-          </span>
-
-          <input
-            type="date"
-            value={from}
-            onClick={
-              event =>
-                openDatePicker(
-                  event.currentTarget
-                )
-            }
-            onChange={
-              event =>
-                setFrom(
-                  event.target.value
-                )
-            }
-          />
-        </label>
-
-        <label>
-          <span>
-            To Date
-          </span>
-
-          <input
-            type="date"
-            value={to}
-            onClick={
-              event =>
-                openDatePicker(
-                  event.currentTarget
-                )
-            }
-            onChange={
-              event =>
-                setTo(
-                  event.target.value
-                )
-            }
-          />
-        </label>
-
-        <label>
-          <span>
-            Vendor
-          </span>
-
-          <select
-            value={vendor}
-            onChange={
-              event =>
-                setVendor(
-                  event.target.value
-                )
-            }
-          >
-            <option value="">
-              All Vendors
-            </option>
-
-            {vendors.map(
-              value => (
-                <option
-                  key={value}
-                  value={value}
-                >
-                  {value}
-                </option>
-              )
-            )}
-          </select>
-        </label>
-
-        <label>
-          <span>
-            Status
-          </span>
-
-          <select
-            value={status}
-            onChange={
-              event =>
-                setStatus(
-                  event.target.value
-                )
-            }
-          >
-            <option value="">
-              All Statuses
-            </option>
-
-            {statuses.map(
-              value => (
-                <option
-                  key={value}
-                  value={value}
-                >
-                  {value}
-                </option>
-              )
-            )}
-          </select>
-        </label>
-
-        <label className="role-search-box">
-          <span>
-            Search
-          </span>
-
-          <input
-            value={search}
-            onChange={
-              event =>
-                setSearch(
-                  event.target.value
-                )
-            }
-            placeholder="Search records..."
-          />
-        </label>
-
-        <button
-          type="button"
-          className="role-search"
-          onClick={() =>
-            setApplied({
-              from,
-              to,
-              vendor,
-              status,
-              search,
-            })
-          }
-        >
-          Search
-        </button>
-
-        <button
-          type="button"
-          className="role-clear"
-          onClick={
-            clearFilters
-          }
-        >
-          Clear
-        </button>
-        </div>
-      )}
-
+      <ListToolbar
+        searchValue={search}
+        onSearchChange={(value) => {
+          setSearch(value);
+          setApplied((current) => ({ ...current, search: value }));
+        }}
+        searchPlaceholder={kind === "onboarded" ? "Search vendors..." : "Search records..."}
+        filters={[
+          {
+            key: "vendor",
+            label: "Vendor",
+            value: vendor,
+            onChange: (value) => {
+              setVendor(value);
+              setApplied((current) => ({ ...current, vendor: value }));
+            },
+            allLabel: "All Vendors",
+            options: vendors.map((value) => ({ value, label: value })),
+          },
+          {
+            key: "status",
+            label: "Status",
+            value: status,
+            onChange: (value) => {
+              setStatus(value);
+              setApplied((current) => ({ ...current, status: value }));
+            },
+            allLabel: "All Statuses",
+            options: statuses.map((value) => ({ value, label: value })),
+          },
+        ]}
+        extra={
+          <>
+            <label>
+              <span>From Date</span>
+              <input
+                type="date"
+                value={from}
+                onChange={(event) => {
+                  setFrom(event.target.value);
+                  setDraftFrom(event.target.value);
+                  setApplied((current) => ({ ...current, from: event.target.value }));
+                }}
+              />
+            </label>
+            <label>
+              <span>To Date</span>
+              <input
+                type="date"
+                value={to}
+                onChange={(event) => {
+                  setTo(event.target.value);
+                  setDraftTo(event.target.value);
+                  setApplied((current) => ({ ...current, to: event.target.value }));
+                }}
+              />
+            </label>
+          </>
+        }
+        extraActiveCount={from || to ? 1 : 0}
+        onClearAll={() => {
+          clearFilters();
+          setDraftFrom("");
+          setDraftTo("");
+        }}
+        onExport={exportRows}
+      />
       <div className="role-table-scroll supply-records-table-wrap">
         {kind === "po" ? (
           <table className="role-table">

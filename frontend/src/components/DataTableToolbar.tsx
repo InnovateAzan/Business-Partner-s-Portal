@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from "react";
+import { ListToolbar } from "./ListToolbar";
 
 type StatusOption = {
   value: string;
@@ -18,8 +18,12 @@ type Props = {
   toDate?: string;
   onApplyDateRange?: (fromDate: string, toDate: string) => void;
   onExport: () => void;
+  sortValue?: string;
+  onSortChange?: (value: string) => void;
+  sortOptions?: { value: string; label: string }[];
 };
 
+/** Vendor list pages toolbar. Same props as before, now rendered with the shared ListToolbar look. */
 export function DataTableToolbar({
   searchValue,
   onSearchChange,
@@ -33,139 +37,58 @@ export function DataTableToolbar({
   toDate = "",
   onApplyDateRange,
   onExport,
+  sortValue,
+  onSortChange,
+  sortOptions,
 }: Props) {
-  const [dateOpen, setDateOpen] = useState(false);
-  const [draftFrom, setDraftFrom] = useState(fromDate);
-  const [draftTo, setDraftTo] = useState(toDate);
-  const dateRef = useRef<HTMLDivElement | null>(null);
-
-  useEffect(() => {
-    setDraftFrom(fromDate);
-    setDraftTo(toDate);
-  }, [fromDate, toDate]);
-
-  useEffect(() => {
-    const handleOutside = (event: MouseEvent) => {
-      if (
-        dateRef.current &&
-        !dateRef.current.contains(event.target as Node)
-      ) {
-        setDateOpen(false);
-      }
-    };
-
-    document.addEventListener("mousedown", handleOutside);
-    return () => document.removeEventListener("mousedown", handleOutside);
-  }, []);
-
   const hasDateFilter = Boolean(fromDate || toDate);
 
   return (
-    <div className="data-toolbar">
-      <input
-        className="data-toolbar-search"
-        type="search"
-        value={searchValue}
-        onChange={(event) => onSearchChange(event.target.value)}
-        placeholder={searchPlaceholder}
-        aria-label={searchPlaceholder}
-      />
-
-      <select
-        className="data-toolbar-select"
-        value={statusValue}
-        onChange={(event) => onStatusChange(event.target.value)}
-        aria-label={`${statusLabel} filter`}
-      >
-        <option value="">{statusLabel}: All</option>
-        {statusOptions.map((option) => (
-          <option key={option.value} value={option.value}>
-            {option.label}
-          </option>
-        ))}
-      </select>
-
-      {showDateFilter && (
-        <div className="date-filter-wrap" ref={dateRef}>
-          <button
-            type="button"
-            className={`data-toolbar-btn ${hasDateFilter ? "active" : ""}`}
-            onClick={() => setDateOpen((current) => !current)}
-          >
-            Date Filter
-          </button>
-
-          {dateOpen && (
-            <div className="date-filter-popup">
-              <label>
-                From Date
-                <input
-                  type="date"
-                  value={draftFrom}
-                  onClick={(event) => {
-                    const input = event.currentTarget;
-
-                    if (typeof input.showPicker === "function") {
-                      input.showPicker();
-                    }
-                  }}
-                  onChange={(event) => setDraftFrom(event.target.value)}
-                />
-              </label>
-
-              <label>
-                To Date
-                <input
-                  type="date"
-                  value={draftTo}
-                  onClick={(event) => {
-                    const input = event.currentTarget;
-
-                    if (typeof input.showPicker === "function") {
-                      input.showPicker();
-                    }
-                  }}
-                  onChange={(event) => setDraftTo(event.target.value)}
-                />
-              </label>
-
-              <div className="date-filter-actions">
-                <button
-                  type="button"
-                  className="secondary-btn"
-                  onClick={() => {
-                    setDraftFrom("");
-                    setDraftTo("");
-                    onApplyDateRange?.("", "");
-                    setDateOpen(false);
-                  }}
-                >
-                  Clear
-                </button>
-
-                <button
-                  type="button"
-                  className="primary-btn"
-                  onClick={() => {
-                    onApplyDateRange?.(draftFrom, draftTo);
-                    setDateOpen(false);
-                  }}
-                >
-                  Apply
-                </button>
-              </div>
-            </div>
-          )}
-        </div>
-      )}
-
-      <button
-        type="button"
-        className="data-toolbar-btn export-btn bpp-export-btn"
-        onClick={onExport}
-      >
-        <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d="M12 3v12m-5-5 5 5 5-5M4 20h16"/></svg> Export
-      </button>
-    </div>
+    <ListToolbar
+      searchValue={searchValue}
+      onSearchChange={onSearchChange}
+      searchPlaceholder={searchPlaceholder}
+      filters={[
+        {
+          key: "status",
+          label: statusLabel,
+          value: statusValue,
+          onChange: onStatusChange,
+          options: statusOptions,
+          allLabel: `All ${statusLabel}`,
+        },
+      ]}
+      extra={
+        showDateFilter ? (
+          <>
+            <label>
+              <span>From Date</span>
+              <input
+                type="date"
+                value={fromDate}
+                onChange={(event) => onApplyDateRange?.(event.target.value, toDate)}
+              />
+            </label>
+            <label>
+              <span>To Date</span>
+              <input
+                type="date"
+                value={toDate}
+                onChange={(event) => onApplyDateRange?.(fromDate, event.target.value)}
+              />
+            </label>
+          </>
+        ) : undefined
+      }
+      extraActiveCount={hasDateFilter ? 1 : 0}
+      onClearAll={() => {
+        onStatusChange("");
+        onApplyDateRange?.("", "");
+      }}
+      onExport={onExport}
+      sortValue={sortValue}
+      onSortChange={onSortChange}
+      sortOptions={sortOptions}
+    />
   );
 }

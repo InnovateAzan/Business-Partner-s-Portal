@@ -10,7 +10,6 @@ internal static class PakistanFiscalWindow
                 ? date.Year
                 : date.Year - 1;
 
-        return new DateTime(fiscalYearStart, 7, 1)
-            .AddMonths(-3);
+        return new DateTime(fiscalYearStart, 7, 1);
     }
 }

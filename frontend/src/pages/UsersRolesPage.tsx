@@ -1,3 +1,6 @@
+import { StatusBadge } from "../components/StatusBadge";
+import { toast, uiConfirm } from "../lib/ui";
+import { PageSkeleton } from "../components/PageSkeleton";
 import { ActionIconButton } from "../components/ActionIconButton";
 import { RecordsPagination, useRecordsPagination } from "../components/RecordsPagination";
 
@@ -975,7 +978,7 @@ export function UsersRolesPage() {
 
 
 
-      window.alert(
+      toast.error(
 
         response.data?.message ||
 
@@ -1019,7 +1022,7 @@ export function UsersRolesPage() {
 
 
 
-    const confirmed = window.confirm(
+    const confirmed = await uiConfirm(
 
       `Delete ${selectedUser?.fullName || userForm.email || "this user"}?\n\n` +
 
@@ -1365,7 +1368,61 @@ export function UsersRolesPage() {
 
 
 
-  async function openPermissions(
+  // ---------------- Role members (double-click a role) ----------------
+  type RoleMemberUser = { id: string; fullName: string; email: string; userType?: string };
+  const [membersRole, setMembersRole] = useState<Role | null>(null);
+  const [membersLocked, setMembersLocked] = useState(false);
+  const [roleMembers, setRoleMembers] = useState<RoleMemberUser[]>([]);
+  const [memberCandidates, setMemberCandidates] = useState<RoleMemberUser[]>([]);
+  const [memberSearch, setMemberSearch] = useState("");
+  const [membersLoading, setMembersLoading] = useState(false);
+  const [membersBusy, setMembersBusy] = useState(false);
+  const [membersError, setMembersError] = useState("");
+
+  async function loadRoleMembers(role: Role) {
+    setMembersLoading(true);
+    setMembersError("");
+    try {
+      const response = await api.get(`/admin/roles/${role.id}/members`);
+      setMembersLocked(Boolean(response.data?.locked));
+      setRoleMembers(response.data?.members ?? []);
+      setMemberCandidates(response.data?.candidates ?? []);
+    } catch (error) {
+      setMembersError(getApiErrorMessage(error));
+    } finally {
+      setMembersLoading(false);
+    }
+  }
+
+  function openRoleMembers(role: Role) {
+    setMembersRole(role);
+    setMemberSearch("");
+    setRoleMembers([]);
+    setMemberCandidates([]);
+    void loadRoleMembers(role);
+  }
+
+  async function changeRoleMember(userId: string, action: "add" | "remove") {
+    if (!membersRole) return;
+    setMembersBusy(true);
+    setMembersError("");
+    try {
+      if (action === "add") {
+        await api.post(`/admin/roles/${membersRole.id}/members`, { userId });
+      } else {
+        await api.delete(`/admin/roles/${membersRole.id}/members/${userId}`);
+      }
+      await loadRoleMembers(membersRole);
+      await loadData();
+    } catch (error) {
+      setMembersError(getApiErrorMessage(error));
+    } finally {
+      setMembersBusy(false);
+    }
+  }
+
+
+  async function openPermissions(
 
     role: Role
 
@@ -1706,20 +1763,7 @@ export function UsersRolesPage() {
           </p>
 
         </div>
-
-      </div>
-
-
-
-      {/* ========================================================
-
-          TABS
-
-      ======================================================== */}
-
-
-
-      <div className="users-roles-tabs">
+<div className="users-roles-tabs">
 
         <button
 
@@ -1777,6 +1821,20 @@ export function UsersRolesPage() {
 
       </div>
 
+      </div>
+
+
+
+      {/* ========================================================
+
+          TABS
+
+      ======================================================== */}
+
+
+
+      
+
 
 
       {pageError && (
@@ -1793,11 +1851,7 @@ export function UsersRolesPage() {
 
       {loading ? (
 
-        <div className="users-roles-loading">
-
-          Loading users and roles...
-
-        </div>
+        <PageSkeleton />
 
       ) : activeTab === "USERS" ? (
 
@@ -1883,7 +1937,7 @@ export function UsersRolesPage() {
 
                     <tr
 
-                      key={user.id}
+                      key={user.id} onDoubleClick={() => openEditUser(user)} title="Double-click to edit" style={{ cursor: "pointer" }}
 
                     >
 
@@ -1961,25 +2015,7 @@ export function UsersRolesPage() {
 
                       <td>
 
-                        <span
-
-                          className={`status ${
-
-                            user.isLocked
-
-                              ? "orange"
-
-                              : user.isActive
-
-                                ? "green"
-
-                                : "red"
-
-                          }`}
-
-                        >
-
-                          {user.isLocked
+                        <StatusBadge status={(user.isLocked
 
                             ? "Locked"
 
@@ -1987,9 +2023,7 @@ export function UsersRolesPage() {
 
                               ? "Active"
 
-                              : "Disabled"}
-
-                        </span>
+                              : "Disabled")} />
 
                       </td>
 
@@ -2141,11 +2175,7 @@ export function UsersRolesPage() {
 
                   (role) => (
 
-                    <tr
-
-                      key={role.id}
-
-                    >
+                    <tr key={role.id} onDoubleClick={() => openRoleMembers(role)} title="Double-click to manage members" style={{ cursor: "pointer" }}>
 
                       <td>
 
@@ -2263,13 +2293,7 @@ export function UsersRolesPage() {
 
                         >
 
-                          Permissions
-
-                        </button>
-
-                      </td>
-
-                    </tr>
+                          Permissions</button>{" "}<button type="button" className="table-btn" onClick={() => openRoleMembers(role)}>Members</button></td></tr>
 
                   )
 
@@ -2855,25 +2879,7 @@ export function UsersRolesPage() {
 
                         <strong>Account Status</strong>
 
-                        <span
-
-                          className={`status ${
-
-                            selectedUser.isLocked
-
-                              ? "orange"
-
-                              : selectedUser.isActive
-
-                                ? "green"
-
-                                : "red"
-
-                          }`}
-
-                        >
-
-                          {selectedUser.isLocked
+                        <StatusBadge status={(selectedUser.isLocked
 
                             ? "Locked"
 
@@ -2881,9 +2887,7 @@ export function UsersRolesPage() {
 
                               ? "Active"
 
-                              : "Disabled"}
-
-                        </span>
+                              : "Disabled")} />
 
                       </div>
 
@@ -3407,7 +3411,72 @@ export function UsersRolesPage() {
 
 
 
-      {permissionModalRole && (
+      {membersRole && (
+        <div className="admin-modal-backdrop" onMouseDown={() => setMembersRole(null)}>
+          <div className="admin-modal members-modal" onMouseDown={(event) => event.stopPropagation()}>
+            <div className="admin-modal-header">
+              <div>
+                <h3>{membersRole.name} Members</h3>
+                <p>{membersLocked ? "Members of this role cannot be changed here." : "Add or remove people in this role."}</p>
+              </div>
+              <button type="button" className="admin-modal-close" onClick={() => setMembersRole(null)}>×</button>
+            </div>
+            <div className="admin-modal-body">
+              {membersError && <div className="form-error">{membersError}</div>}
+              {membersLoading && <p className="members-empty">Loading...</p>}
+              <div className="members-section-title">Members ({roleMembers.length})</div>
+              {roleMembers.length === 0 && !membersLoading && <p className="members-empty">No members yet.</p>}
+              {roleMembers.map((member) => (
+                <div key={member.id} className="members-row">
+                  <span className="members-avatar no-initcap">{(member.fullName || "?").trim().charAt(0).toUpperCase()}</span>
+                  <span className="members-info">
+                    <strong>{member.fullName}</strong>
+                    <small className="no-initcap">{member.email}</small>
+                  </span>
+                  {!membersLocked && (
+                    <button type="button" className="members-btn remove" disabled={membersBusy} onClick={() => changeRoleMember(member.id, "remove")}>Remove</button>
+                  )}
+                </div>
+              ))}
+              {!membersLocked && (
+                <>
+                  <div className="members-section-title spaced">Add Member</div>
+                  <input
+                    type="text"
+                    className="members-search"
+                    placeholder="Search Internal Users By Name Or Email"
+                    value={memberSearch}
+                    onChange={(event) => setMemberSearch(event.target.value)}
+                  />
+                  <div className="members-candidates">
+                    {memberCandidates
+                      .filter((candidate) => {
+                        const q = memberSearch.trim().toLowerCase();
+                        return !q || candidate.fullName.toLowerCase().includes(q) || candidate.email.toLowerCase().includes(q);
+                      })
+                      .slice(0, 30)
+                      .map((candidate) => (
+                        <div key={candidate.id} className="members-row">
+                          <span className="members-avatar no-initcap">{(candidate.fullName || "?").trim().charAt(0).toUpperCase()}</span>
+                          <span className="members-info">
+                            <strong>{candidate.fullName}</strong>
+                            <small className="no-initcap">{candidate.email}</small>
+                          </span>
+                          <button type="button" className="members-btn add" disabled={membersBusy} onClick={() => changeRoleMember(candidate.id, "add")}>Add</button>
+                        </div>
+                      ))}
+                  </div>
+                </>
+              )}
+            </div>
+            <div className="admin-modal-actions">
+              <button type="button" className="secondary-btn" onClick={() => setMembersRole(null)}>Close</button>
+            </div>
+          </div>
+        </div>
+      )}
+
+      {permissionModalRole && (
 
         <div
 

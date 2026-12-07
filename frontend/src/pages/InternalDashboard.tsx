@@ -1,3 +1,8 @@
+import { QcDetailsModal } from "../components/QcDetailsModal";
+import { StatusBadge } from "../components/StatusBadge";
+import { useGlobalFilter, setGlobalFilter, clearGlobalFilter, AGE_BUCKETS as GF_BUCKETS } from "../lib/globalFilter";
+import { CountUp, ClickableCard, DonutChart, BarList, FilterChips } from "../components/dashboard/CrossFilter";
+import { PageSkeleton } from "../components/PageSkeleton";
 import { ActionIconButton } from "../components/ActionIconButton";
 import { useEffect, useMemo, useState } from "react";
 
@@ -51,20 +56,12 @@ function StatusPill({ value }: { value: string }) {
 
         : "green";
 
-  return <span className={`role-status ${cls}`}>{value || "-"}</span>;
+  return <StatusBadge status={String((value || "-") || "")} />;
 
 }
 
 function PaymentStatusPill({ value }: { value?: string | null }) {
-  const status = (value || "-").trim().toUpperCase();
-  const palette = status === "PAID"
-    ? { backgroundColor: "#dcfce7", color: "#166534" }
-    : status === "UNPAID"
-      ? { backgroundColor: "#fee2e2", color: "#b91c1c" }
-      : status.includes("PARTIAL")
-        ? { backgroundColor: "#ffedd5", color: "#9a3412" }
-        : { backgroundColor: "#f1f5f9", color: "#64748b" };
-  return <span className="role-status" style={palette}>{value || "-"}</span>;
+  return <StatusBadge status={value || ""} />;
 }
 
 function TrendBars({ rows, leftLabel, rightLabel }: { rows: any[]; leftLabel: string; rightLabel: string }) {
@@ -697,7 +694,7 @@ function VendorBars({ title, rows }: { title: string; rows: any[] }) {
 
 function Kpi({ icon, label, value, tone }: { icon: string; label: string; value: number; tone: string }) {
 
-  return <div className={`role-kpi role-kpi-card-${tone}`}><span className={`role-kpi-icon ${tone}`}><Icon name={icon} size={24} /></span><div><small>{label}</small><strong>{Number(value || 0).toLocaleString()}</strong></div></div>;
+  return <div className={`role-kpi role-kpi-card-${tone}`}><span className={`role-kpi-icon ${tone}`}><Icon name={icon} size={24} /></span><div><small>{label}</small><strong><CountUp value={Number(value || 0)} /></strong></div></div>;
 
 }
 
@@ -713,245 +710,191 @@ function Pager({ page, pages, total, pageSize, onPage }: { page: number; pages: 
 
 
 
+const FINANCE_STATUS: Record<string, { label: string; color: string }> = {
+  pending: { label: "Pending for Approval", color: "#f59e0b" },
+  approved: { label: "Approved", color: "#2563eb" },
+  rejected: { label: "Rejected", color: "#ef4444" },
+  cancelled: { label: "Cancelled", color: "#94a3b8" },
+  paid: { label: "Paid", color: "#16a34a" },
+};
+const statusKeyOf = (label: string) => Object.keys(FINANCE_STATUS).find((k) => FINANCE_STATUS[k].label === label) || "";
+
+const AGE_BUCKETS = [
+  { key: "0-3", label: "0–3 Days", min: 0, max: 3, color: "#2563eb" },
+  { key: "4-7", label: "4–7 Days", min: 4, max: 7, color: "#2563eb" },
+  { key: "8-14", label: "8–14 Days", min: 8, max: 14, color: "#f59e0b" },
+  { key: "15+", label: "15+ Days", min: 15, max: Infinity, color: "#ef4444" },
+];
+function ageDays(row: any) {
+  const date = new Date(row.submissionDate || row.invoiceDate);
+  return Number.isNaN(date.getTime()) ? 0 : Math.max(0, Math.floor((Date.now() - date.getTime()) / 86400000));
+}
+const bucketOf = (days: number) => AGE_BUCKETS.find((bucket) => days >= bucket.min && days <= bucket.max)?.key || "";
+
 function FinanceDashboard({ data }: { data: any }) {
-
-  const [tab, setTab] = useState<TabKey>("recent");
-
-
-
   const rows: any[] = data.invoices || [];
+  const gf = useGlobalFilter();
+  const { status, vendor, age } = gf;
+  const setStatusState = (value: string) => setGlobalFilter({ status: value });
+  const setVendor = (value: string) => setGlobalFilter({ vendor: value });
+  const setAge = (value: string) => setGlobalFilter({ age: value });
+  const setStatus = (value: string) => setGlobalFilter(value !== "pending" ? { status: value, age: "" } : { status: value });
+  const clearAll = () => clearGlobalFilter();
+
+  const matches = (row: any, skip: "status" | "vendor" | "age" | "") =>
+    (skip === "status" || !status || statusKeyOf(row.status) === status) &&
+    (skip === "vendor" || !vendor || row.vendorName === vendor) &&
+    (skip === "age" || !age || (row.status === FINANCE_STATUS.pending.label && bucketOf(ageDays(row)) === age));
 
   const statusData = data.status || {};
+  const baseCounts: Record<string, number> = {
+    pending: Number(statusData.pending || 0), approved: Number(statusData.approved || 0), rejected: Number(statusData.rejected || 0),
+    cancelled: Number(statusData.cancelled || 0), paid: Number(statusData.paid || 0),
+  };
+  const counts = useMemo(() => {
+    if (!vendor && !age) return baseCounts;
+    const out: Record<string, number> = { pending: 0, approved: 0, rejected: 0, cancelled: 0, paid: 0 };
+    rows.filter((r) => matches(r, "status")).forEach((r) => { const k = statusKeyOf(r.status); if (k) out[k] += 1; });
+    return out;
+  // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [rows, vendor, age, data]);
+  const total = Object.values(counts).reduce((sum, n) => sum + n, 0) || Number(statusData.total || 0);
+  const totalShown = vendor || age ? total : Number(statusData.total || total);
 
-
-
-  const pending = Number(statusData.pending || 0);
-
-  const approved = Number(statusData.approved || 0);
-
-  const rejected = Number(statusData.rejected || 0);
-
-  const cancelled = Number(statusData.cancelled || 0);
-
-  const paid = Number(statusData.paid || 0);
-
-  const total = Number(statusData.total || 0);
-
-
-
-  const tabRows = useMemo(
-
-    () =>
-
-      rows.filter(
-
-        (r: any) =>
-
-          tab === "recent" ||
-
-          (tab === "pending" && r.status === "Pending for Approval") ||
-
-          (tab === "approved" && r.status === "Approved") ||
-
-          (tab === "rejected" && r.status === "Rejected") ||
-
-          (tab === "cancelled" && r.status === "Cancelled") ||
-
-          (tab === "paid" && r.status === "Paid")
-
-      ),
-
-    [rows, tab]
-
+  const ageRows = useMemo(
+    () => AGE_BUCKETS.map((bucket) => ({
+      key: bucket.key, label: bucket.label, color: bucket.color,
+      value: rows.filter((r) => r.status === FINANCE_STATUS.pending.label && (!vendor || r.vendorName === vendor) && bucketOf(ageDays(r)) === bucket.key).length,
+    })),
+    [rows, vendor]
   );
 
+  const vendorRows = useMemo(() => {
+    if (!status && !age) {
+      return (data.topVendors || []).map((v: any) => ({ key: v.vendorName, label: v.vendorName, value: Number(v.amount || 0), display: `PKR ${formatMoney(v.amount)}` }));
+    }
+    const sums = new Map<string, number>();
+    rows.filter((r) => matches(r, "vendor")).forEach((r) => sums.set(r.vendorName, (sums.get(r.vendorName) || 0) + Number(r.invoiceAmount || 0)));
+    return [...sums.entries()].sort((x, y) => y[1] - x[1]).slice(0, 5).map(([name, amount]) => ({ key: name, label: name, value: amount, display: `PKR ${formatMoney(amount)}` }));
+  // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [rows, status, age, data]);
 
+  const tableRows = useMemo(() => rows.filter((r) => matches(r, "")), [rows, status, vendor, age]); // eslint-disable-line react-hooks/exhaustive-deps
+  const filtered = Boolean(status || vendor || age);
+  const visible = tableRows.slice(0, filtered ? 25 : 10);
 
-  // Main Finance dashboard intentionally shows only the latest 10 rows.
+  const chips = [
+    status ? { key: "status", label: "Status", value: FINANCE_STATUS[status].label } : null,
+    vendor ? { key: "vendor", label: "Vendor", value: vendor } : null,
+    age ? { key: "age", label: "Waiting", value: AGE_BUCKETS.find((b) => b.key === age)?.label || age } : null,
+  ].filter(Boolean) as { key: string; label: string; value: string }[];
+  const removeChip = (key: string) => { if (key === "status") setStatus(""); if (key === "vendor") setVendor(""); if (key === "age") setAge(""); };
 
-  // Full history is available from the dedicated Invoice Records page.
-
-  const visible = tabRows.slice(0, 10);
-
-
-
-  const representedTotal = pending + approved + rejected + cancelled + paid;
-
-  const donutTotal = Math.max(1, representedTotal);
-
-  const pendingEnd = (pending / donutTotal) * 100;
-
-  const approvedEnd = pendingEnd + (approved / donutTotal) * 100;
-
-  const rejectedEnd = approvedEnd + (rejected / donutTotal) * 100;
-
-  const cancelledEnd = rejectedEnd + (cancelled / donutTotal) * 100;
-
-
-
-  const donutStyle = {
-
-    background: `conic-gradient(#22c55e 0 ${pendingEnd}%, #16a34a ${pendingEnd}% ${approvedEnd}%, #ef4444 ${approvedEnd}% ${rejectedEnd}%, #94a3b8 ${rejectedEnd}% ${cancelledEnd}%, #2563eb ${cancelledEnd}% 100%)`
-
-  };
-
-
+  const kpi = (key: string, icon: string, label: string, value: number, tone: string) => (
+    <ClickableCard active={status === key} dim={Boolean(status) && status !== key} onClick={() => setStatus(status === key ? "" : key)}>
+      <Kpi icon={icon} label={label} value={value} tone={tone} />
+    </ClickableCard>
+  );
 
   return <div className="role-dashboard finance-dashboard">
-
     <section className="role-kpis" style={{ gridTemplateColumns: "repeat(6, minmax(0, 1fr))" }}>
-
-      <Kpi icon="invoice" label="Total Invoices" value={data.kpis?.totalInvoices} tone="green"/>
-
-      <Kpi icon="history" label="Pending for Approval" value={data.kpis?.pendingForApproval} tone="orange"/>
-
-      <Kpi icon="admin" label="Approved" value={data.kpis?.approved} tone="blue"/>
-
-      <Kpi icon="support" label="Rejected" value={data.kpis?.rejected} tone="red"/>
-
-      <Kpi icon="invoice" label="Cancelled" value={data.kpis?.cancelled} tone="purple"/>
-
-      <Kpi icon="payment" label="Paid" value={data.kpis?.paid} tone="green"/>
-
+      <ClickableCard active={!filtered} onClick={clearAll}>
+        <Kpi icon="invoice" label="Total Invoices" value={vendor || age ? total : Number(data.kpis?.totalInvoices ?? totalShown)} tone="green" />
+      </ClickableCard>
+      {kpi("pending", "clock", "Pending for Approval", vendor || age ? counts.pending : Number(data.kpis?.pendingForApproval ?? counts.pending), "orange")}
+      {kpi("approved", "check", "Approved", vendor || age ? counts.approved : Number(data.kpis?.approved ?? counts.approved), "blue")}
+      {kpi("rejected", "alert", "Rejected", vendor || age ? counts.rejected : Number(data.kpis?.rejected ?? counts.rejected), "red")}
+      {kpi("cancelled", "ban", "Cancelled", vendor || age ? counts.cancelled : Number(data.kpis?.cancelled ?? counts.cancelled), "purple")}
+      {kpi("paid", "payment", "Paid", vendor || age ? counts.paid : Number(data.kpis?.paid ?? counts.paid), "green")}
     </section>
-
-
-
     <section className="role-analytics-grid">
-
       <div className="role-panel">
-
         <h3>Invoice Status</h3>
-
-        <div className="role-donut-wrap">
-
-          <div className="role-donut" style={donutStyle}><div><strong>{total.toLocaleString()}</strong><span>Total</span></div></div>
-
-          <ul>
-
-            <li><i className="g"/>Pending for Approval <b>{pending.toLocaleString()} ({pct(pending,total)})</b></li>
-
-            <li><i className="b"/>Approved <b>{approved.toLocaleString()} ({pct(approved,total)})</b></li>
-
-            <li><i className="r"/>Rejected <b>{rejected.toLocaleString()} ({pct(rejected,total)})</b></li>
-
-            <li><i className="gray"/>Cancelled <b>{cancelled.toLocaleString()} ({pct(cancelled,total)})</b></li>
-
-            <li><i className="p"/>Paid <b>{paid.toLocaleString()} ({pct(paid,total)})</b></li>
-
-          </ul>
-
-        </div>
-
+        <DonutChart
+          segments={Object.keys(FINANCE_STATUS).map((k) => ({ key: k, label: FINANCE_STATUS[k].label, value: counts[k], color: FINANCE_STATUS[k].color }))}
+          activeKey={status}
+          onSelect={setStatus}
+          centerValue={vendor || age ? total : totalShown}
+          centerLabel="Total"
+        />
       </div>
-
       <div className="role-panel">
-
-        <ApprovalTurnaroundChart rows={data.approvalTurnaroundTrend || []}/>
-
+        <h3>Pending Invoices By Age</h3>
+        <p className="role-panel-sub">How Long Invoices Have Been Waiting For Approval</p>
+        <BarList
+          rows={ageRows.map((r) => ({ key: r.key, label: r.label, value: r.value, display: String(r.value), color: r.color }))}
+          activeKey={age}
+          onSelect={(key) => { if (key) { setStatusState("pending"); setAge(key); } else setAge(""); }}
+          empty="No Pending Invoices."
+        />
       </div>
-
-      <VendorBars title="Top Vendors (by Invoice Amount)" rows={data.topVendors||[]}/>
-
+      <div className="role-panel">
+        <h3>Top Vendors (By Invoice Amount)</h3>
+        <BarList rows={vendorRows} activeKey={vendor} onSelect={setVendor} empty="No Live Vendor Data Available." />
+      </div>
     </section>
-
-
-
     <section className="role-table-card">
-
       <div className="role-tabs">
-
-        <button className={tab==="recent"?"active":""} onClick={()=>setTab("recent")}>Recent Invoices</button>
-
-        <button className={tab==="pending"?"active":""} onClick={()=>setTab("pending")}>Pending for Approval ({pending})</button>
-
-        <button className={tab==="approved"?"active":""} onClick={()=>setTab("approved")}>Approved ({approved})</button>
-
-        <button className={tab==="rejected"?"active":""} onClick={()=>setTab("rejected")}>Rejected ({rejected})</button>
-
-        <button className={tab==="cancelled"?"active":""} onClick={()=>setTab("cancelled")}>Cancelled ({cancelled})</button>
-
-        <button className={tab==="paid"?"active":""} onClick={()=>setTab("paid")}>Paid ({paid})</button>
-
+        <button className={!status ? "active" : ""} onClick={() => setStatus("")}>Recent Invoices</button>
+        {Object.keys(FINANCE_STATUS).map((k) => (
+          <button key={k} className={status === k ? "active" : ""} onClick={() => setStatus(status === k ? "" : k)}>{FINANCE_STATUS[k].label} ({counts[k]})</button>
+        ))}
       </div>
-
-
-
       <div className="role-table-scroll">
-
         <table className="role-table">
-
           <thead>
-
             <tr>
-
               <th>Invoice No</th>
-
               <th>Vendor</th>
-
               <th>Invoice Date</th>
-
               <th>Amount (PKR)</th>
-
               <th>PO No(s)</th>
-
               <th>GRN No(s)</th>
-
               <th>Status</th>
-
               <th>Payment Status</th>
-
               <th>Voucher Number</th>
-
             </tr>
-
           </thead>
-
           <tbody>
-
-            {visible.map((r:any)=><tr key={r.id}>
-
+            {visible.map((r: any) => <tr key={r.id}>
               <td>{r.invoiceNumber}</td>
-
               <td>{r.vendorName}</td>
-
               <td>{formatDate(r.invoiceDate)}</td>
-
               <td>{formatMoney(r.invoiceAmount)}</td>
-
-              <td>{(r.poNumbers||[]).join(", ")||"-"}</td>
-
-              <td>{(r.grnNumbers||[]).join(", ")||"-"}</td>
-
-              <td><StatusPill value={r.status}/></td>
-
-              <td><PaymentStatusPill value={r.paymentStatus}/></td>
-
-              <td>{r.voucherNumber||"-"}</td>
-
+              <td>{(r.poNumbers || []).join(", ") || "-"}</td>
+              <td>{(r.grnNumbers || []).join(", ") || "-"}</td>
+              <td><StatusPill value={r.status} /></td>
+              <td><PaymentStatusPill value={r.paymentStatus} /></td>
+              <td>{r.voucherNumber || "-"}</td>
             </tr>)}
-
-            {!visible.length&&<tr><td colSpan={9} className="empty">No live records available.</td></tr>}
-
+            {!visible.length && <tr><td colSpan={9} className="empty">{filtered ? "No Invoices Match These Filters." : "No Live Records Available."}</td></tr>}
           </tbody>
-
         </table>
-
       </div>
-
+      {tableRows.length > visible.length && <div className="role-table-note">Showing {visible.length} Of {tableRows.length.toLocaleString()} Invoices. Open Invoice Records To See Everything.</div>}
     </section>
-
   </div>;
-
 }
-
-
 
 function SupplyChainDashboard({ data }: { data: any }) {
 
   const navigate = useNavigate();
 
-  const [qcRows, setQcRows] = useState<QcPendingGrn[]>([]);
+  const [qcAll, setQcAll] = useState<QcPendingGrn[]>([]);
+  const gfs = useGlobalFilter();
+  const vendorSel = gfs.vendor, poSel = gfs.po, ageSel = gfs.age;
+  const setVendorSel = (v: string) => setGlobalFilter({ vendor: v });
+  const setPoSel = (v: string) => setGlobalFilter({ po: v });
+  const setAgeSel = (v: string) => setGlobalFilter({ age: v });
+  const qcAge = (r: any) => { const d = new Date(r.grnDate || ""); return Number.isNaN(d.getTime()) ? 0 : Math.max(0, Math.floor((Date.now() - d.getTime()) / 86400000)); };
+  const vKey = (r: any) => String(r.vendorName || r.oracleVendorId || r.portalVendorId || "").trim();
+  const pass = (r: any, skip: string) => (skip === "v" || !vendorSel || vKey(r) === vendorSel) && (skip === "p" || !poSel || String(r.poNumber || "").trim() === poSel) && (skip === "a" || !ageSel || bucketOf(qcAge(r)) === ageSel);
+  const qcRows = useMemo(() => qcAll.filter((r) => pass(r, "")), [qcAll, vendorSel, poSel, ageSel]); // eslint-disable-line react-hooks/exhaustive-deps
+  const vendorBase = useMemo(() => qcAll.filter((r) => pass(r, "v")), [qcAll, poSel, ageSel]); // eslint-disable-line react-hooks/exhaustive-deps
+  const poBase = useMemo(() => qcAll.filter((r) => pass(r, "p")), [qcAll, vendorSel, ageSel]); // eslint-disable-line react-hooks/exhaustive-deps
+  const ageBase = useMemo(() => qcAll.filter((r) => pass(r, "a")), [qcAll, vendorSel, poSel]); // eslint-disable-line react-hooks/exhaustive-deps
+  const anySel = Boolean(vendorSel || poSel || ageSel);
+  const clearSel = () => clearGlobalFilter();
 
   const [qcLoading, setQcLoading] = useState(true);
 
@@ -966,26 +909,26 @@ function SupplyChainDashboard({ data }: { data: any }) {
 
   const qcByVendor = useMemo(() => {
     const counts = new Map<string, { name: string; count: number }>();
-    qcRows.forEach((row) => {
+    vendorBase.forEach((row) => {
       const id = String(row.oracleVendorId ?? row.portalVendorId ?? row.vendorName ?? "").trim();
       if (!id) return;
       const previous = counts.get(id);
       counts.set(id, { name: row.vendorName || id, count: (previous?.count ?? 0) + 1 });
     });
     return [...counts.values()].sort((a, b) => b.count - a.count || a.name.localeCompare(b.name));
-  }, [qcRows]);
+  }, [vendorBase]);
 
   const qcByPo = useMemo(() => {
     const counts = new Map<string, number>();
-    qcRows.forEach((row) => {
+    poBase.forEach((row) => {
       const po = String(row.poNumber ?? "").trim();
       if (po) counts.set(po, (counts.get(po) ?? 0) + 1);
     });
     return [...counts].map(([po, count]) => ({ po, count }))
       .sort((a, b) => b.count - a.count || a.po.localeCompare(b.po));
-  }, [qcRows]);
+  }, [poBase]);
 
-  const qcPendingVendorCount = qcByVendor.length;
+  const qcPendingVendorCount = new Set(qcRows.map(vKey).filter(Boolean)).size;
   const vendorColors = ["#5499f7", "#8060f2", "#f46b9b", "#ffbf7a", "#36b6b0", "#9aa4b2"];
   const visibleVendorGroups = qcByVendor.slice(0, vendorLimit);
   const otherVendorCount = qcByVendor.slice(vendorLimit).reduce((sum, row) => sum + row.count, 0);
@@ -1028,7 +971,7 @@ function SupplyChainDashboard({ data }: { data: any }) {
 
         if (active) {
 
-          setQcRows(Array.isArray(rows) ? rows : []);
+          setQcAll(Array.isArray(rows) ? rows : []);
 
         }
 
@@ -1038,7 +981,7 @@ function SupplyChainDashboard({ data }: { data: any }) {
 
         if (active) {
 
-          setQcRows([]);
+          setQcAll([]);
 
           setQcError(
 
@@ -1114,7 +1057,7 @@ function SupplyChainDashboard({ data }: { data: any }) {
 
     <section className="role-kpis" style={{ gridTemplateColumns: "repeat(4, minmax(0, 1fr))" }}>
 
-      <Kpi icon="user" label="Total Vendors" value={data.kpis?.totalVendors} tone="green"/>
+      <Kpi icon="building" label="Total Vendors" value={data.kpis?.totalVendors} tone="green"/>
 
       <Kpi icon="admin" label="Active Portal Users" value={data.kpis?.activePortalUsers} tone="blue"/>
 
@@ -1141,26 +1084,13 @@ function SupplyChainDashboard({ data }: { data: any }) {
           </select>
         </div>
         {qcError ? <p style={{ color: "#b91c1c" }}>{qcError}</p> : qcLoading ? <p>Loading QC data...</p> : (
-          <div style={{ display: "flex", gap: 22, alignItems: "center", flexWrap: "wrap", minHeight: 230 }}>
-            <div style={{ width: 210, height: 210, flexShrink: 0, borderRadius: "50%", background: vendorDonutGradient, display: "grid", placeItems: "center" }}>
-              <div style={{ width: 125, height: 125, background: "white", borderRadius: "50%", display: "flex", flexDirection: "column", justifyContent: "center", alignItems: "center" }}>
-                <strong style={{ fontSize: 27, color: "#15213b" }}>{qcRows.length}</strong>
-                <span style={{ fontSize: 12, color: "#475569", textAlign: "center" }}>Pending<br/>GRNs</span>
-              </div>
-            </div>
-            <div style={{ flex: "1 1 210px", minWidth: 0, fontSize: 12 }}>
-              <div style={{ display: "grid", gridTemplateColumns: "minmax(0,1fr) 45px 55px", gap: 8, padding: "9px 5px", fontWeight: 700, borderBottom: "1px solid #e2e8f0" }}>
-                <span>Vendor</span><span style={{ textAlign: "right" }}>GRNs</span><span style={{ textAlign: "right" }}>%</span>
-              </div>
-              {vendorSegments.map((row) => (
-                <div key={row.name} style={{ display: "grid", gridTemplateColumns: "minmax(0,1fr) 45px 55px", gap: 8, padding: "10px 5px", borderBottom: "1px solid #f1f5f9", color: "#475569" }}>
-                  <span title={row.name} style={{ overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}><i style={{ display: "inline-block", background: row.color, width: 10, height: 10, borderRadius: "50%", marginRight: 7 }}/>{row.name}</span>
-                  <span style={{ textAlign: "right" }}>{row.count}</span><span style={{ textAlign: "right" }}>{pct(row.count, qcRows.length)}</span>
-                </div>
-              ))}
-              {!vendorSegments.length && <p style={{ color: "#64748b" }}>No pending GRNs.</p>}
-            </div>
-          </div>
+          <DonutChart
+            segments={vendorSegments.map((r) => ({ key: r.name, label: r.name, value: r.count, color: r.color }))}
+            activeKey={vendorSel}
+            onSelect={(k) => setVendorSel(k === "Others" ? "" : k)}
+            centerValue={vendorBase.length}
+            centerLabel="Pending GRNs"
+          />
         )}
       </div>
       <div className="role-panel" style={{ minWidth: 0 }}>
@@ -1177,23 +1107,7 @@ function SupplyChainDashboard({ data }: { data: any }) {
           </select>
         </div>
         {qcError ? <p style={{ color: "#b91c1c" }}>{qcError}</p> : qcLoading ? <p>Loading QC data...</p> : visiblePoGroups.length ? (
-          <div style={{ overflowX: "auto" }}>
-            <div style={{ minWidth: Math.max(400, visiblePoGroups.length * 65), height: 230, display: "flex", gap: 10 }}>
-              <div style={{ display: "flex", flexDirection: "column", justifyContent: "space-between", alignItems: "flex-end", paddingBottom: 30, color: "#64748b", fontSize: 11 }}>
-                <span>{maxPoCount}</span><span>{Math.round(maxPoCount / 2)}</span><span>0</span>
-              </div>
-              <div style={{ flex: 1, display: "flex", gap: 12, alignItems: "flex-end", borderBottom: "1px solid #cbd5e1", background: "repeating-linear-gradient(to top, transparent 0, transparent calc(50% - 1px), #edf2f7 50%)" }}>
-                {visiblePoGroups.map((row) => (
-                  <div key={row.po} style={{ flex: 1, minWidth: 36, height: "100%", display: "flex", flexDirection: "column", justifyContent: "flex-end", alignItems: "center", position: "relative" }}>
-                    <strong style={{ fontSize: 12, color: "#15213b", marginBottom: 5 }}>{row.count}</strong>
-                    <div title={`PO ${row.po}: ${row.count} pending GRNs`} style={{ width: "85%", maxWidth: 55, height: `${Math.max(4, row.count / maxPoCount * 155)}px`, background: "#60a5fa", borderRadius: "3px 3px 0 0" }}/>
-                    <span title={row.po} style={{ position: "absolute", top: "100%", fontSize: 10, color: "#64748b", paddingTop: 7, whiteSpace: "nowrap" }}>{row.po}</span>
-                  </div>
-                ))}
-              </div>
-            </div>
-            <div style={{ textAlign: "center", color: "#475569", fontSize: 11, marginTop: 23 }}>PO Number</div>
-          </div>
+          <div className="dash-scroll5"><BarList rows={visiblePoGroups.map((r) => ({ key: r.po, label: `PO ${r.po}`, value: r.count, display: String(r.count) }))} activeKey={poSel} onSelect={setPoSel} empty="No Pending GRNs." /></div>
         ) : <p style={{ color: "#64748b" }}>No pending GRNs.</p>}
       </div>
     </section>
@@ -1482,7 +1396,7 @@ function SupplyChainDashboard({ data }: { data: any }) {
 
                 </td>
 
-                <td><span className="role-status orange">Pending with QC</span></td>
+                <td><StatusBadge status="Pending with QC" /></td>
 
                 <td style={{ textAlign: "center" }}>
 
@@ -1532,291 +1446,7 @@ function SupplyChainDashboard({ data }: { data: any }) {
 
 
 
-    {selectedQc && (
-
-      <div
-
-        role="presentation"
-
-        onMouseDown={(event) => {
-
-          if (event.target === event.currentTarget) setSelectedQc(null);
-
-        }}
-
-        style={{
-
-          position: "fixed",
-
-          inset: 0,
-
-          zIndex: 1000,
-
-          background: "rgba(15, 23, 42, 0.38)",
-
-          display: "grid",
-
-          placeItems: "center",
-
-          padding: 20
-
-        }}
-
-      >
-
-        <div
-
-          role="dialog"
-
-          aria-modal="true"
-
-          aria-label="QC pending GRN details"
-
-          style={{
-
-            width: "min(760px, 96vw)",
-
-            maxHeight: "88vh",
-
-            overflow: "auto",
-
-            background: "#fff",
-
-            borderRadius: 12,
-
-            boxShadow: "0 24px 70px rgba(15, 23, 42, 0.20)",
-
-            border: "1px solid #e4e9e6"
-
-          }}
-
-        >
-
-          <div
-
-            style={{
-
-              display: "flex",
-
-              justifyContent: "space-between",
-
-              alignItems: "center",
-
-              gap: 12,
-
-              padding: "16px 18px",
-
-              borderBottom: "1px solid #e8ecea"
-
-            }}
-
-          >
-
-            <div>
-
-              <h3 style={{ margin: 0, fontSize: 16, color: "#15213b" }}>QC Pending GRN Details</h3>
-
-              <p style={{ margin: "4px 0 0", fontSize: 11, color: "#69778a" }}>
-
-                {selectedQc.vendorName || "Vendor"} · GRN {selectedQc.grnNumber || "-"}
-
-              </p>
-
-            </div>
-
-            <button
-
-              type="button"
-
-              onClick={() => setSelectedQc(null)}
-
-              aria-label="Close details"
-
-              style={{
-
-                border: "1px solid #dfe6e2",
-
-                background: "#fff",
-
-                width: 32,
-
-                height: 32,
-
-                borderRadius: 7,
-
-                cursor: "pointer",
-
-                fontSize: 20,
-
-                lineHeight: 1
-
-              }}
-
-            >
-
-              ×
-
-            </button>
-
-          </div>
-
-
-
-          <div
-
-            style={{
-
-              display: "grid",
-
-              gridTemplateColumns: "repeat(2, minmax(0, 1fr))",
-
-              gap: 12,
-
-              padding: 18
-
-            }}
-
-          >
-
-            {[
-
-              ["Vendor", selectedQc.vendorName],
-
-              ["Vendor Code", selectedQc.vendorCode],
-
-              ["Oracle Vendor ID", selectedQc.oracleVendorId],
-
-              ["PO Number", selectedQc.poNumber],
-
-              ["PO Date", formatDate(selectedQc.poDate)],
-
-              ["PR Number", selectedQc.prNumber || "-"],
-
-              ["GRN Number", selectedQc.grnNumber],
-
-              ["GRN Date", formatDate(selectedQc.grnDate)],
-
-              ["PO Line", selectedQc.poLineNumber || "-"],
-
-              ["Item Code", selectedQc.itemCode || "-"],
-
-              ["UOM", selectedQc.uom || "-"],
-
-              ["Received Quantity", selectedQc.receivedQuantity === null || selectedQc.receivedQuantity === undefined ? "-" : Number(selectedQc.receivedQuantity).toLocaleString()],
-
-              ["QC Status", selectedQc.qcStatus || "Pending with QC"],
-
-              ["Oracle QC Status", selectedQc.oracleQcStatus || "-"],
-
-              ["Aging", `${Number(selectedQc.agingDays || 0)} day${Number(selectedQc.agingDays || 0) === 1 ? "" : "s"}`],
-
-            ].map(([label, value]) => (
-
-              <div
-
-                key={String(label)}
-
-                style={{
-
-                  border: "1px solid #e7ece9",
-
-                  borderRadius: 8,
-
-                  padding: "11px 12px",
-
-                  minWidth: 0
-
-                }}
-
-              >
-
-                <small style={{ display: "block", color: "#6b7788", marginBottom: 5 }}>{label}</small>
-
-                <strong style={{ display: "block", color: "#24324a", fontSize: 12, overflowWrap: "anywhere" }}>
-
-                  {String(value || "-")}
-
-                </strong>
-
-              </div>
-
-            ))}
-
-
-
-            <div
-
-              style={{
-
-                gridColumn: "1 / -1",
-
-                border: "1px solid #e7ece9",
-
-                borderRadius: 8,
-
-                padding: "11px 12px"
-
-              }}
-
-            >
-
-              <small style={{ display: "block", color: "#6b7788", marginBottom: 5 }}>Item Description</small>
-
-              <strong style={{ display: "block", color: "#24324a", fontSize: 12, lineHeight: 1.5 }}>
-
-                {selectedQc.itemDescription || "-"}
-
-              </strong>
-
-            </div>
-
-          </div>
-
-
-
-          <div
-
-            style={{
-
-              display: "flex",
-
-              justifyContent: "flex-end",
-
-              gap: 10,
-
-              padding: "0 18px 18px"
-
-            }}
-
-          >
-
-            <button type="button" className="secondary-btn" onClick={() => setSelectedQc(null)}>
-
-              Close
-
-            </button>
-
-            <button
-
-              type="button"
-
-              className="primary-btn"
-
-              onClick={() => navigate("/supply-chain/qc-pending-grns")}
-
-            >
-
-              Open QC Pending GRNs
-
-            </button>
-
-          </div>
-
-        </div>
-
-      </div>
-
-    )}
+    {selectedQc && <QcDetailsModal row={selectedQc} onClose={() => setSelectedQc(null)} actions={<button type="button" className="secondary-btn" onClick={() => navigate("/supply-chain/qc-pending-grns")}>Open QC Pending GRNs</button>} />}
 
   </div>;
 
@@ -1832,7 +1462,7 @@ export function InternalDashboard() {
 
   if(error)return <div className="page-card"><p className="error-message">{error}</p></div>;
 
-  if(!data)return <div className="page-card"><p>Loading live dashboard data...</p></div>;
+  if(!data)return <PageSkeleton />;
 
   const roles=(user?.roles??[]).map(r=>r.toUpperCase()),permissions=user?.permissions??[]; const isFinance=roles.includes("FINANCE")||permissions.includes("INVOICE.VIEW_ALL");
 

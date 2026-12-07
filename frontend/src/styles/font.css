@@ -1,0 +1,6 @@
+/* Ubuntu everywhere (loaded last so it wins). */
+:root { --app-font: "Ubuntu", "Segoe UI", Arial, sans-serif; }
+html, body, #root, body *:not(svg):not(svg *):not(code):not(pre):not(kbd),
+button, input, select, textarea, .login-reference-page, .login-reference-page * {
+  font-family: var(--app-font) !important;
+}

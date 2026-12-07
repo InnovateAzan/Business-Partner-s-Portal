@@ -1,4 +1,10 @@
+import { useGlobalFilter, statusKey as gfStatusKey, ageBucketKey as gfAgeKey } from "../lib/globalFilter";
+import { StatusBadge } from "../components/StatusBadge";
+import { toast } from "../lib/ui";
+import { ListToolbar } from "../components/ListToolbar";
+import { PageSkeleton } from "../components/PageSkeleton";
 import { ActionIconButton } from "../components/ActionIconButton";
+import { InvoiceRequestDetailsModal, type FinanceInvoiceRow } from "../components/InvoiceRequestDetailsModal";
 import { RecordsPagination, useRecordsPagination } from "../components/RecordsPagination";
 
 import { useEffect, useMemo, useState } from "react";
@@ -19,6 +25,7 @@ import {
 
 
 import { exportRowsToCsv } from "../utils/exportCsv";
+import { buildSearchText, matchesSearch } from "../lib/searchText";
 
 
 
@@ -39,61 +46,11 @@ type SubmittedPoLine = {
   lineAmount?: number | string | null;
 };
 
-type FinanceInvoiceRow = {
-
-  id: string;
-
-  invoiceNumber: string;
-
-  vendorName: string;
-
-  invoiceDate?: string | null;
-
-  invoiceAmount?: number | null;
-
-  poNumbers?: string[];
-
-  grnNumbers?: string[];
-
-  status: string;
-  paymentStatus?: string | null;
-
-  rawStatus?: string;
-
-  integrationStatus?: string;
-
-  remarks?: string | null;
-
-  oracleInvoiceNo?: string | null;
-
-  payGroup?: string | null;
-  docSequenceId?: string | null;
-  voucherNumber?: string | null;
-
-  updatedAt?: string | null;
-
-  description?: string | null;
-
-  // Populated when the finance dashboard API includes submitted invoice lines.
-  submittedPoLines?: SubmittedPoLine[] | null;
-  submittedLines?: SubmittedPoLine[] | null;
-  poLines?: SubmittedPoLine[] | null;
-  lines?: SubmittedPoLine[] | null;
-
-};
 
 
 
 function PaymentStatusPill({ value }: { value?: string | null }) {
-  const status = (value || "-").trim().toUpperCase();
-  const palette = status === "PAID"
-    ? { backgroundColor: "#dcfce7", color: "#166534" }
-    : status === "UNPAID"
-      ? { backgroundColor: "#fee2e2", color: "#b91c1c" }
-      : status.includes("PARTIAL")
-        ? { backgroundColor: "#ffedd5", color: "#9a3412" }
-        : { backgroundColor: "#f1f5f9", color: "#64748b" };
-  return <span className="role-status" style={palette}>{value || "-"}</span>;
+  return <StatusBadge status={value || ""} />;
 }
 
 function formatDate(value?: string | null) {
@@ -161,21 +118,6 @@ function formatDate(value?: string | null) {
 }
 
 
-
-function formatLineNumber(value: string | number | null | undefined) {
-  return value === null || value === undefined || value === "" ? "-" : String(value);
-}
-
-function formatLineAmount(value: number | string | null | undefined) {
-  if (value === null || value === undefined || value === "") return "-";
-  const numeric = Number(value);
-  return Number.isFinite(numeric) ? numeric.toLocaleString("en-US", { maximumFractionDigits: 2 }) : String(value);
-}
-
-function getSubmittedPoLines(invoice: FinanceInvoiceRow): SubmittedPoLine[] {
-  const candidates = [invoice.submittedPoLines, invoice.submittedLines, invoice.poLines, invoice.lines];
-  return candidates.find((candidate): candidate is SubmittedPoLine[] => Array.isArray(candidate)) || [];
-}
 
 function statusClass(value: string) {
 
@@ -267,8 +209,10 @@ export function FinanceInvoiceRecordsPage() {
 
 
 
+  const gf = useGlobalFilter();
   const [payGroupFilter, setPayGroupFilter] = useState("");
   const [paymentStatusFilter, setPaymentStatusFilter] = useState("");
+  const [sortOrder, setSortOrder] = useState("newest");
 
   const [loading, setLoading] =
 
@@ -686,7 +630,7 @@ export function FinanceInvoiceRecordsPage() {
     Array.from(new Set(rows.map(row => (row.payGroup || "").trim()).filter(Boolean)))
       .sort((a, b) => a.localeCompare(b)), [rows]);
 
-  const filteredRows =
+  const filteredUnsortedRows =
 
     useMemo(() => {
 
@@ -802,11 +746,7 @@ export function FinanceInvoiceRecordsPage() {
 
               !query ||
 
-              visibleText.includes(
-
-                query
-
-              )
+              matchesSearch(visibleText, query)
 
             ) &&
 
@@ -819,6 +759,9 @@ export function FinanceInvoiceRecordsPage() {
                 statusFilter
 
             ) &&
+            (!gf.status || gfStatusKey(row.status) === gf.status) &&
+            (!gf.vendor || row.vendorName === gf.vendor) &&
+            (!gf.age || (gfStatusKey(row.status) === "pending" && gfAgeKey(Math.max(0, Math.floor((Date.now() - new Date((row as any).submissionDate || row.invoiceDate).getTime()) / 86400000))) === gf.age)) &&
             (!payGroupFilter || (row.payGroup || "").trim() === payGroupFilter) &&
             (!paymentStatusFilter || (row.paymentStatus || "").trim().toUpperCase().replace(/[\s-]+/g, "_") === paymentStatusFilter)
 
@@ -835,6 +778,7 @@ export function FinanceInvoiceRecordsPage() {
       search,
 
       statusFilter,
+      gf,
 
       payGroupFilter,
       paymentStatusFilter,
@@ -1013,7 +957,7 @@ export function FinanceInvoiceRecordsPage() {
 
     } catch (err: any) {
 
-      window.alert(
+      toast.error(
 
         err?.response?.data
 
@@ -1063,7 +1007,7 @@ export function FinanceInvoiceRecordsPage() {
 
     } catch (err: any) {
 
-      window.alert(
+      toast.error(
 
         err?.response?.data
 
@@ -1089,6 +1033,20 @@ export function FinanceInvoiceRecordsPage() {
 
 
 
+  const filteredRows = useMemo(() => {
+    const time = (value?: string | null) => {
+      const t = value ? new Date(value).getTime() : 0;
+      return Number.isNaN(t) ? 0 : t;
+    };
+    const copy = [...filteredUnsortedRows];
+    copy.sort((a, b) =>
+      sortOrder === "oldest"
+        ? time(a.invoiceDate) - time(b.invoiceDate)
+        : time(b.invoiceDate) - time(a.invoiceDate)
+    );
+    return copy;
+  }, [filteredUnsortedRows, sortOrder]);
+
   const recordsPaging = useRecordsPagination(filteredRows.length, [search, statusFilter, payGroupFilter, paymentStatusFilter]);
 
 
@@ -1097,17 +1055,7 @@ export function FinanceInvoiceRecordsPage() {
 
     return (
 
-      <div className="page-card">
-
-        <p>
-
-          Loading invoice
-
-          records...
-
-        </p>
-
-      </div>
+      <PageSkeleton />
 
     );
 
@@ -1135,7 +1083,7 @@ export function FinanceInvoiceRecordsPage() {
 
 
 
-  const selectedPoLines = selectedInvoice ? getSubmittedPoLines(selectedInvoice) : [];
+
 
   const selectedDocuments =
 
@@ -1169,78 +1117,55 @@ export function FinanceInvoiceRecordsPage() {
 
             </h2>
 
-
-
-            <p>
-
-              Complete Finance/AP
-
-              invoice history
-
-              synchronized with
-
-              Oracle EBS. Double-click
-
-              a row to view complete
-
-              request details.
-
-            </p>
-
           </div>
 
 
 
-          <div className="invoice-history-actions" style={{ display: "flex", alignItems: "center", gap: 8, flexWrap: "wrap" }}>
-
-            <input
-              aria-label="Search invoices"
-              placeholder="Search Invoices..."
-              value={search}
-              onChange={(event) => setSearch(event.target.value)}
-              style={{ minWidth: 190, width: 205, height: 36, padding: "0 12px", border: "1px solid #d5deda", borderRadius: 7, background: "white" }}
-            />
-            <select
-              aria-label="Filter by Payment Status"
-              value={paymentStatusFilter}
-              onChange={(event) => setPaymentStatusFilter(event.target.value)}
-              style={{ minWidth: 175, height: 36, padding: "0 10px", border: "1px solid #d5deda", borderRadius: 7, background: "white" }}
-            >
-              <option value="">Payment Status: All</option>
-              <option value="PAID">Paid</option>
-              <option value="UNPAID">Unpaid</option>
-              <option value="PARTIALLY_PAID">Partially Paid</option>
-            </select>
-            <select
-              aria-label="Filter by Pay Group"
-              value={payGroupFilter}
-              onChange={(event) => setPayGroupFilter(event.target.value)}
-              style={{ minWidth: 180, maxWidth: 240, height: 36, padding: "0 10px", border: "1px solid #d5deda", borderRadius: 7, background: "white" }}
-            >
-              <option value="">Pay Group: All</option>
-              {payGroupOptions.map(group => (
-                <option key={group} value={group}>{group}</option>
-              ))}
-            </select>
-
-            <select
-              aria-label="Filter by Status"
-              value={statusFilter}
-              onChange={(event) => setStatusFilter(event.target.value)}
-              style={{ minWidth: 145, height: 36, padding: "0 10px", border: "1px solid #d5deda", borderRadius: 7, background: "white" }}
-            >
-              <option value="">Status: All</option>
-              {statusOptions.filter((option) => option.value).map((option) => (
-                <option key={option.value} value={option.value}>{option.label}</option>
-              ))}
-            </select>
-            <button type="button" onClick={exportCurrentRows} className="bpp-export-btn">Export</button>
-
-          </div>
-
-        </div>
-
-
+<div className="invoice-history-actions">
+        <ListToolbar
+            searchValue={search}
+            onSearchChange={setSearch}
+            searchPlaceholder="Search by invoice no, vendor, voucher..."
+            filters={[
+              {
+                key: "payment",
+                label: "Payment Status",
+                value: paymentStatusFilter,
+                onChange: setPaymentStatusFilter,
+                allLabel: "All Payment Statuses",
+                options: [
+                  { value: "PAID", label: "Paid" },
+                  { value: "UNPAID", label: "Unpaid" },
+                  { value: "PARTIALLY_PAID", label: "Partially Paid" },
+                ],
+              },
+              {
+                key: "paygroup",
+                label: "Pay Group",
+                value: payGroupFilter,
+                onChange: setPayGroupFilter,
+                allLabel: "All Pay Groups",
+                options: payGroupOptions.map((group) => ({ value: group, label: group })),
+              },
+              {
+                key: "status",
+                label: "Status",
+                value: statusFilter,
+                onChange: setStatusFilter,
+                allLabel: "All Statuses",
+                options: statusOptions.filter((option) => option.value),
+              },
+            ]}
+            sortValue={sortOrder}
+            onSortChange={setSortOrder}
+            sortOptions={[
+              { value: "newest", label: "Newest First" },
+              { value: "oldest", label: "Oldest First" },
+            ]}
+            onExport={exportCurrentRows}
+          />
+</div>
+</div>
 
         <div className="role-table-scroll">
 
@@ -1392,21 +1317,7 @@ export function FinanceInvoiceRecordsPage() {
 
                     <td>
 
-                      <span
-
-                        className={`role-status ${statusClass(
-
-                          row.status
-
-                        )}`}
-
-                      >
-
-                        {row.status ||
-
-                          "-"}
-
-                      </span>
+                      <StatusBadge status={row.status || ""} />
 
                     </td>
 
@@ -1476,1073 +1387,14 @@ export function FinanceInvoiceRecordsPage() {
 
       <RecordsPagination total={filteredRows.length} page={recordsPaging.page} pages={recordsPaging.pages} onPage={recordsPaging.setPage} noun="invoices" />
 
-      {selectedInvoice && (
-
-        <div
-
-          className="invoice-detail-modal-backdrop"
-
-          onMouseDown={(event) => {
-
-            if (
-
-              event.target ===
-
-              event.currentTarget
-
-            ) {
-
-              setSelectedInvoice(
-
-                null
-
-              );
-
-            }
-
-          }}
-
-          style={{
-
-            position:
-
-              "fixed",
-
-            inset: 0,
-
-            zIndex: 9999,
-
-            background:
-
-              "rgba(15, 23, 42, 0.42)",
-
-            display: "flex",
-
-            alignItems:
-
-              "center",
-
-            justifyContent:
-
-              "center",
-
-            padding: 24,
-
-          }}
-
-        >
-
-          <div
-
-            className="invoice-detail-modal"
-
-            role="dialog"
-
-            aria-modal="true"
-
-            aria-label="Invoice Request Details"
-
-            style={{
-
-              width:
-
-                "min(900px, 94vw)",
-
-              maxHeight:
-
-                "88vh",
-
-              overflowY:
-
-                "auto",
-
-              background:
-
-                "#ffffff",
-
-              borderRadius: 14,
-
-              boxShadow:
-
-                "0 24px 70px rgba(15, 23, 42, 0.24)",
-
-            }}
-
-          >
-
-            <div
-
-              style={{
-
-                display:
-
-                  "flex",
-
-                alignItems:
-
-                  "flex-start",
-
-                justifyContent:
-
-                  "space-between",
-
-                gap: 20,
-
-                padding:
-
-                  "20px 22px",
-
-                borderBottom:
-
-                  "1px solid #e5e7eb",
-
-                position:
-
-                  "sticky",
-
-                top: 0,
-
-                background:
-
-                  "#ffffff",
-
-                zIndex: 2,
-
-              }}
-
-            >
-
-              <div>
-
-                <h2
-
-                  style={{
-
-                    margin: 0,
-
-                    fontSize: 20,
-
-                  }}
-
-                >
-
-                  Invoice Request
-
-                  Details
-
-                </h2>
-
-
-
-                <p
-
-                  style={{
-
-                    margin:
-
-                      "5px 0 0",
-
-                    color:
-
-                      "#64748b",
-
-                    fontSize: 13,
-
-                  }}
-
-                >
-
-                  Complete vendor
-
-                  submission and
-
-                  Oracle status
-
-                  details.
-
-                </p>
-
-              </div>
-
-
-
-              <button
-
-                type="button"
-
-                onClick={() =>
-
-                  setSelectedInvoice(
-
-                    null
-
-                  )
-
-                }
-
-                aria-label="Close"
-
-                style={{
-
-                  border:
-
-                    "1px solid #d9e0dd",
-
-                  background:
-
-                    "#ffffff",
-
-                  borderRadius: 8,
-
-                  width: 36,
-
-                  height: 36,
-
-                  cursor:
-
-                    "pointer",
-
-                  fontSize: 20,
-
-                  lineHeight: 1,
-
-                }}
-
-              >
-
-                ×
-
-              </button>
-
-            </div>
-
-
-
-            <div
-
-              style={{
-
-                padding:
-
-                  "22px",
-
-              }}
-
-            >
-
-              <div
-
-                style={{
-
-                  display:
-
-                    "grid",
-
-                  gridTemplateColumns:
-
-                    "repeat(3, minmax(0, 1fr))",
-
-                  gap: 14,
-
-                }}
-
-              >
-
-                {[
-
-                  [
-
-                    "Invoice No",
-
-                    selectedInvoice.invoiceNumber ||
-
-                      "-",
-
-                  ],
-
-                  [
-
-                    "Vendor",
-
-                    selectedInvoice.vendorName ||
-
-                      "-",
-
-                  ],
-
-                  [
-
-                    "Invoice Date",
-
-                    formatDate(
-
-                      selectedInvoice.invoiceDate
-
-                    ),
-
-                  ],
-
-                  [
-
-                    "Invoice Amount",
-
-                    `PKR ${Number(
-
-                      selectedInvoice.invoiceAmount ||
-
-                        0
-
-                    ).toLocaleString()}`,
-
-                  ],
-
-                  [
-
-                    "Status",
-
-                    selectedInvoice.status ||
-
-                      "-",
-
-                  ],
-
-                  [
-                    "Payment Status",
-                    selectedInvoice.paymentStatus || "-",
-                  ],
-
-                  [
-
-                    "Oracle Invoice No",
-
-                    selectedInvoice.oracleInvoiceNo ||
-
-                      "-",
-
-                  ],
-
-                  ["Doc Sequence ID", selectedInvoice.docSequenceId || "-"],
-                  ["Voucher Number", selectedInvoice.voucherNumber || "-"],
-                  ["Pay Group", selectedInvoice.payGroup || "-"],
-
-                  [
-
-                    "PO No(s)",
-
-                    selectedInvoice.poNumbers?.join(
-
-                      ", "
-
-                    ) || "-",
-
-                  ],
-
-                  [
-
-                    "GRN No(s)",
-
-                    selectedInvoice.grnNumbers?.join(
-
-                      ", "
-
-                    ) || "-",
-
-                  ],
-
-                  [
-
-                    "Raw Status",
-
-                    selectedInvoice.rawStatus ||
-
-                      "-",
-
-                  ],
-
-                  [
-
-                    "Integration Status",
-
-                    selectedInvoice.integrationStatus ||
-
-                      "-",
-
-                  ],
-
-                  [
-
-                    "Last Updated",
-
-                    formatDate(
-
-                      selectedInvoice.updatedAt
-
-                    ),
-
-                  ],
-
-                ].map(
-
-                  ([label, value]) => (
-
-                    <div
-
-                      key={label}
-
-                      style={{
-
-                        border:
-
-                          "1px solid #e5e7eb",
-
-                        borderRadius: 10,
-
-                        padding:
-
-                          "12px 14px",
-
-                        minWidth: 0,
-
-                      }}
-
-                    >
-
-                      <div
-
-                        style={{
-
-                          fontSize: 11,
-
-                          color:
-
-                            "#64748b",
-
-                          marginBottom: 5,
-
-                          fontWeight: 600,
-
-                        }}
-
-                      >
-
-                        {label}
-
-                      </div>
-
-
-
-                      <div
-
-                        style={{
-
-                          fontSize: 13,
-
-                          color:
-
-                            "#0f172a",
-
-                          fontWeight: 600,
-
-                          wordBreak:
-
-                            "break-word",
-
-                        }}
-
-                      >
-
-                        {value}
-
-                      </div>
-
-                    </div>
-
-                  )
-
-                )}
-
-              </div>
-
-
-
-              <div
-
-                style={{
-
-                  display:
-
-                    "grid",
-
-                  gridTemplateColumns:
-
-                    "1fr 1fr",
-
-                  gap: 14,
-
-                  marginTop: 14,
-
-                }}
-
-              >
-
-                <div
-
-                  style={{
-
-                    border:
-
-                      "1px solid #e5e7eb",
-
-                    borderRadius: 10,
-
-                    padding:
-
-                      "12px 14px",
-
-                  }}
-
-                >
-
-                  <div
-
-                    style={{
-
-                      fontSize: 11,
-
-                      color:
-
-                        "#64748b",
-
-                      marginBottom: 6,
-
-                      fontWeight: 600,
-
-                    }}
-
-                  >
-
-                    Description
-
-                  </div>
-
-
-
-                  <div
-
-                    style={{
-
-                      fontSize: 13,
-
-                      color:
-
-                        "#0f172a",
-
-                      whiteSpace:
-
-                        "pre-wrap",
-
-                    }}
-
-                  >
-
-                    {selectedInvoice.description ||
-
-                      "-"}
-
-                  </div>
-
-                </div>
-
-
-
-                <div
-
-                  style={{
-
-                    border:
-
-                      "1px solid #e5e7eb",
-
-                    borderRadius: 10,
-
-                    padding:
-
-                      "12px 14px",
-
-                  }}
-
-                >
-
-                  <div
-
-                    style={{
-
-                      fontSize: 11,
-
-                      color:
-
-                        "#64748b",
-
-                      marginBottom: 6,
-
-                      fontWeight: 600,
-
-                    }}
-
-                  >
-
-                    Remarks
-
-                  </div>
-
-
-
-                  <div
-
-                    style={{
-
-                      fontSize: 13,
-
-                      color:
-
-                        "#0f172a",
-
-                      whiteSpace:
-
-                        "pre-wrap",
-
-                    }}
-
-                  >
-
-                    {selectedInvoice.remarks ||
-
-                      "-"}
-
-                  </div>
-
-                </div>
-
-              </div>
-
-
-
-              <div style={{ marginTop: 22 }}>
-                <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between", gap: 12, marginBottom: 10 }}>
-                  <h3 style={{ margin: 0, fontSize: 15 }}>Submitted PO Lines</h3>
-                  <span style={{ fontSize: 12, color: "#64748b" }}>
-                    {selectedPoLines.length} {selectedPoLines.length === 1 ? "line" : "lines"}
-                  </span>
-                </div>
-                {selectedPoLines.length ? (
-                  <div style={{ overflowX: "auto" }}>
-                    <table style={{ width: "100%", borderCollapse: "collapse", fontSize: 12, textAlign: "left" }}>
-                      <thead>
-                        <tr style={{ background: "#f8fafc", borderBottom: "1px solid #e5e7eb" }}>
-                          {["PO Number", "GRN Number", "PO Line", "Item Description", "Submitted Qty", "Unit Price", "Amount"].map((heading) => (
-                            <th key={heading} style={{ padding: "11px 9px", whiteSpace: "nowrap" }}>{heading}</th>
-                          ))}
-                        </tr>
-                      </thead>
-                      <tbody>
-                        {selectedPoLines.map((line, index) => (
-                          <tr key={`${line.poNumber || "po"}-${line.grnNumber || "grn"}-${line.poLine ?? line.poLineNumber ?? line.lineNumber ?? index}-${index}`} style={{ borderBottom: "1px solid #e5e7eb" }}>
-                            <td style={{ padding: "11px 9px" }}>{formatLineNumber(line.poNumber)}</td>
-                            <td style={{ padding: "11px 9px" }}>{formatLineNumber(line.grnNumber)}</td>
-                            <td style={{ padding: "11px 9px" }}>{formatLineNumber(line.poLine ?? line.poLineNumber ?? line.lineNumber)}</td>
-                            <td style={{ padding: "11px 9px", minWidth: 210 }}>{line.itemDescription || line.description || "-"}</td>
-                            <td style={{ padding: "11px 9px", textAlign: "right" }}>{formatLineAmount(line.submittedQuantity ?? line.submittedQty ?? line.allocatedQuantity ?? line.quantity)}</td>
-                            <td style={{ padding: "11px 9px", textAlign: "right" }}>{formatLineAmount(line.unitPrice)}</td>
-                            <td style={{ padding: "11px 9px", textAlign: "right" }}>{formatLineAmount(line.amount ?? line.lineAmount)}</td>
-                          </tr>
-                        ))}
-                      </tbody>
-                    </table>
-                  </div>
-                ) : (
-                  <div style={{ padding: "15px 12px", border: "1px dashed #d6dedb", borderRadius: 8, fontSize: 12, color: "#64748b" }}>
-                    Submitted PO line details are not available in the Finance dashboard response for this invoice.
-                  </div>
-                )}
-              </div>
-
-              <div
-
-                style={{
-
-                  marginTop: 22,
-
-                }}
-
-              >
-
-                <div
-
-                  style={{
-
-                    display:
-
-                      "flex",
-
-                    alignItems:
-
-                      "center",
-
-                    justifyContent:
-
-                      "space-between",
-
-                    gap: 12,
-
-                    marginBottom: 10,
-
-                  }}
-
-                >
-
-                  <h3
-
-                    style={{
-
-                      margin: 0,
-
-                      fontSize: 15,
-
-                    }}
-
-                  >
-
-                    Submitted
-
-                    Attachments
-
-                  </h3>
-
-
-
-                  <span
-
-                    style={{
-
-                      fontSize: 12,
-
-                      color:
-
-                        "#64748b",
-
-                    }}
-
-                  >
-
-                    {
-
-                      selectedDocuments.length
-
-                    }{" "}
-
-                    file
-
-                    {selectedDocuments.length ===
-
-                    1
-
-                      ? ""
-
-                      : "s"}
-
-                  </span>
-
-                </div>
-
-
-
-                {selectedDocuments.length ? (
-
-                  <div
-
-                    style={{
-
-                      display:
-
-                        "flex",
-
-                      flexDirection:
-
-                        "column",
-
-                      gap: 10,
-
-                    }}
-
-                  >
-
-                    {selectedDocuments.map(
-
-                      (
-
-                        document
-
-                      ) => (
-
-                        <div
-
-                          key={
-
-                            document.id
-
-                          }
-
-                          style={{
-
-                            display:
-
-                              "flex",
-
-                            alignItems:
-
-                              "center",
-
-                            justifyContent:
-
-                              "space-between",
-
-                            gap: 14,
-
-                            border:
-
-                              "1px solid #e5e7eb",
-
-                            borderRadius: 10,
-
-                            padding:
-
-                              "11px 13px",
-
-                          }}
-
-                        >
-
-                          <div
-
-                            style={{
-
-                              minWidth:
-
-                                0,
-
-                            }}
-
-                          >
-
-                            <div
-
-                              style={{
-
-                                fontWeight: 700,
-
-                                fontSize: 12,
-
-                                color:
-
-                                  "#0f172a",
-
-                              }}
-
-                            >
-
-                              {documentLabel(
-
-                                document.documentType
-
-                              )}
-
-                            </div>
-
-
-
-                            <div
-
-                              title={
-
-                                document.originalFileName
-
-                              }
-
-                              style={{
-
-                                marginTop: 3,
-
-                                color:
-
-                                  "#64748b",
-
-                                fontSize: 12,
-
-                                overflow:
-
-                                  "hidden",
-
-                                textOverflow:
-
-                                  "ellipsis",
-
-                                whiteSpace:
-
-                                  "nowrap",
-
-                                maxWidth:
-
-                                  520,
-
-                              }}
-
-                            >
-
-                              {
-
-                                document.originalFileName
-
-                              }
-
-                            </div>
-
-                          </div>
-
-
-
-                          <div
-
-                            style={{
-
-                              display:
-
-                                "flex",
-
-                              alignItems:
-
-                                "center",
-
-                              gap: 8,
-
-                              flexShrink: 0,
-
-                            }}
-
-                          >
-
-                            <ActionIconButton action="View"
-
-                              
-
-                              type="button"
-
-                              disabled={
-
-                                documentActionId ===
-
-                                document.id
-
-                              }
-
-                              onClick={() =>
-
-                                handleView(
-
-                                  document
-
-                                )
-
-                              }
-
-                             />
-
-
-
-                            <ActionIconButton action="Download"
-
-                              
-
-                              type="button"
-
-                              disabled={
-
-                                documentActionId ===
-
-                                document.id
-
-                              }
-
-                              onClick={() =>
-
-                                handleDownload(
-
-                                  document
-
-                                )
-
-                              }
-
-                             />
-
-                          </div>
-
-                        </div>
-
-                      )
-
-                    )}
-
-                  </div>
-
-                ) : (
-
-                  <div
-
-                    style={{
-
-                      border:
-
-                        "1px dashed #d6dedb",
-
-                      borderRadius: 10,
-
-                      padding: 20,
-
-                      textAlign:
-
-                        "center",
-
-                      color:
-
-                        "#64748b",
-
-                      fontSize: 13,
-
-                    }}
-
-                  >
-
-                    No submitted
-
-                    attachments are
-
-                    available for this
-
-                    invoice.
-
-                  </div>
-
-                )}
-
-              </div>
-
-            </div>
-
-          </div>
-
-        </div>
-
-      )}
+      <InvoiceRequestDetailsModal
+        invoice={selectedInvoice}
+        documents={selectedDocuments}
+        documentActionId={documentActionId}
+        onClose={() => setSelectedInvoice(null)}
+        onViewDocument={handleView}
+        onDownloadDocument={handleDownload}
+      />
 
     </>
 

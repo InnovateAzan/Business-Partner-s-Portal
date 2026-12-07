@@ -1,3 +1,8 @@
+import { formatPakistanFiscalWindowStart } from "../utils/pakistanFiscalWindow";
+import { UserMenu } from "../components/UserMenu";
+import { useGlobalFilter, setGlobalFilter, clearGlobalFilter, AGE_BUCKETS } from "../lib/globalFilter";
+import { FilterChips } from "../components/dashboard/CrossFilter";
+import { LastUpdated } from "../components/LastUpdated";
 import {
   useEffect,
   useRef,
@@ -18,6 +23,11 @@ import {
 import {
   api,
 } from "../api/client";
+
+import {
+  DATA_UPDATED_EVENT,
+  markNavigation,
+} from "../api/swrCache";
 
 import {
   getMySupplier,
@@ -61,6 +71,26 @@ export function PortalLayout() {
 
   const location =
     useLocation();
+
+  // Page data refresh: when background data differs from what was shown instantly, reload the page content once.
+  const [dataVersion, setDataVersion] = useState(0);
+  const lastPathRef = useRef<string | null>(null);
+  if (lastPathRef.current !== location.pathname) {
+    lastPathRef.current = location.pathname;
+    markNavigation();
+  }
+  useEffect(() => {
+    let timer: number | undefined;
+    const onUpdated = () => {
+      window.clearTimeout(timer);
+      timer = window.setTimeout(() => setDataVersion((v) => v + 1), 300);
+    };
+    window.addEventListener(DATA_UPDATED_EVENT, onUpdated);
+    return () => {
+      window.clearTimeout(timer);
+      window.removeEventListener(DATA_UPDATED_EVENT, onUpdated);
+    };
+  }, []);
 
   const [
     unreadCount,
@@ -494,7 +524,9 @@ export function PortalLayout() {
                   ]
                 : []),
 
-              ["/finance/gl-date-revision", "GL Date Revision", "history"] as MenuItem,
+              ...(internalRoles.includes("FINANCE_HEAD") || internalRoles.includes("HEAD_OF_FINANCE")
+                ? [["/finance/gl-date-revision", "GL Date Revision", "history"] as MenuItem]
+                : []),
 
               ...(can(
                 "INTEGRATION.VIEW"
@@ -982,6 +1014,9 @@ export function PortalLayout() {
           </div>
 
           <div className="top-actions">
+            <span id="topbar-extra" className="topbar-extra" />
+            {isVendor && <span className="data-from no-initcap">Data from <strong>{formatPakistanFiscalWindowStart()}</strong></span>}
+            <LastUpdated />
             <span className="role-pill">
               {user.userType}
             </span>
@@ -1127,7 +1162,7 @@ export function PortalLayout() {
                     See All Notifications
 
                     <span>
-                      →
+                      <Icon name="arrow-right" size={14} />
                     </span>
                   </button>
                 </div>
@@ -1135,156 +1170,50 @@ export function PortalLayout() {
             </div>
 
             {isVendor ? (
-              <div
-                className="vendor-profile-wrapper"
-                onMouseEnter={openProfileOnHover}
-                onMouseLeave={closeProfileOnLeave}
-                ref={
-                  profileRef
-                }
+              <UserMenu
+                name={user.fullName}
+                email={supplier?.email || user.email}
+                role="Vendor"
+                sectionTitle="Vendor Details"
+                onOpen={() => void loadProfileIfNeeded()}
+                onLogout={() => { logout(); navigate("/login"); }}
+                links={[{ label: "My Invoices", icon: "invoice", to: "/invoices" }, { label: "Support", icon: "support", to: "/support" }]}
               >
-                <button
-                  type="button"
-                  className={`user-chip vendor-profile-trigger ${
-                    profileOpen
-                      ? "open"
-                      : ""
-                  }`}
-                  onClick={
-                    handleProfileClick
-                  }
-                  aria-label="Vendor profile"
-                  aria-expanded={
-                    profileOpen
-                  }
-                >
-                  <span>
-                    {user.fullName.charAt(
-                      0
-                    )}
-                  </span>
-
-                </button>
-
-                {profileOpen && (
-                  <div className="vendor-profile-popup">
-                    <div className="vendor-profile-popup-head">
-                      <strong>
-                        Vendor Profile
-                      </strong>
-
-                      <button
-                        type="button"
-                        onClick={() =>
-                          setProfileOpen(
-                            false
-                          )
-                        }
-                        aria-label="Close vendor profile"
-                      >
-                        ×
-                      </button>
-                    </div>
-
-                    {profileLoading ? (
-                      <div className="vendor-profile-popup-loading">
-                        Loading vendor profile...
-                      </div>
-                    ) : (
-                      <dl>
-                        <dt>
-                          Vendor Name
-                        </dt>
-
-                        <dd>
-                          {supplier?.vendorName ||
-                            user.fullName ||
-                            "-"}
-                        </dd>
-
-                        <dt>
-                          Vendor ID
-                        </dt>
-
-                        <dd>
-                          {supplier?.vendorId ||
-                            "-"}
-                        </dd>
-
-                        <dt>
-                          Supplier Number
-                        </dt>
-
-                        <dd>
-                          {supplier?.supplierNumber ||
-                            "-"}
-                        </dd>
-
-                        <dt>
-                          Site Code
-                        </dt>
-
-                        <dd>
-                          {supplier?.vendorSiteCode ||
-                            "-"}
-                        </dd>
-
-                        <dt>
-                          Operating Unit
-                        </dt>
-
-                        <dd>
-                          {supplier?.operatingUnit ||
-                            "-"}
-                        </dd>
-
-                        <dt>
-                          Email
-                        </dt>
-
-                        <dd>
-                          {supplier?.email ||
-                            user.email ||
-                            "-"}
-                        </dd>
-
-                        <dt>
-                          Phone
-                        </dt>
-
-                        <dd>
-                          {supplier?.phone ||
-                            "-"}
-                        </dd>
-                      </dl>
-                    )}
-                    <button
-                      type="button"
-                      className="vendor-profile-logout"
-                      onClick={() => {
-                        setProfileOpen(false);
-                        logout();
-                        navigate("/login");
-                      }}
-                    >
-                      <Icon name="logout" />
-                      <span>Logout</span>
-                    </button>
+                {profileLoading ? <p className="um-muted">Loading Vendor Profile...</p> : (
+                  <div className="um-details">
+                    <div className="um-detail"><span>Vendor Name</span><strong>{supplier?.vendorName || user.fullName || "-"}</strong></div>
+                    <div className="um-detail"><span>Vendor ID</span><strong>{supplier?.vendorId || "-"}</strong></div>
+                    <div className="um-detail"><span>Supplier No</span><strong>{supplier?.supplierNumber || "-"}</strong></div>
+                    <div className="um-detail"><span>Site Code</span><strong>{supplier?.vendorSiteCode || "-"}</strong></div>
+                    <div className="um-detail"><span>Operating Unit</span><strong>{supplier?.operatingUnit || "-"}</strong></div>
+                    <div className="um-detail"><span>Phone</span><strong>{supplier?.phone || "-"}</strong></div>
                   </div>
                 )}
-              </div>
+              </UserMenu>
             ) : (
-              <div className="user-chip" aria-label={user.fullName} title={user.fullName}>
-                <span>
-                  {user.fullName.charAt(0)}
-                </span>
-              </div>
+              <UserMenu name={user.fullName} email={user.email} role={user.userType} onLogout={() => { logout(); navigate("/login"); }} />
             )}
           </div>
         </header>
 
-        <Outlet />
+        <GlobalFilterBar />
+        <div key={dataVersion} style={{ display: "contents" }}>
+          <Outlet />
+        </div>
       </section>
     </div>
   );
+}
+
+const STATUS_LABEL: Record<string, string> = { pending: "Pending For Approval", approved: "Approved", rejected: "Rejected", cancelled: "Cancelled", paid: "Paid" };
+function GlobalFilterBar() {
+  const gf = useGlobalFilter();
+  const chips = [
+    gf.status && { key: "status", label: "Status", value: STATUS_LABEL[gf.status] || gf.status },
+    gf.vendor && { key: "vendor", label: "Vendor", value: gf.vendor },
+    gf.po && { key: "po", label: "PO", value: gf.po },
+    gf.age && { key: "age", label: "Waiting", value: AGE_BUCKETS.find((b) => b.key === gf.age)?.label || gf.age },
+  ].filter(Boolean) as { key: string; label: string; value: string }[];
+  if (!chips.length) return null;
+  return <FilterChips chips={chips} onRemove={(k) => setGlobalFilter({ [k]: "" } as any)} onClear={clearGlobalFilter} />;
 }

@@ -1,3 +1,5 @@
+import { Icon } from "../components/Icons";
+import { uiConfirm } from "../lib/ui";
 import { useEffect, useState } from "react";
 import { useNavigate } from "react-router-dom";
 import { api } from "../api/client";
@@ -65,7 +67,7 @@ export function NotificationsPage() {
   };
 
   const deleteNotification = async (id: string) => {
-    const confirmed = window.confirm(
+    const confirmed = await uiConfirm(
       "Are you sure you want to delete this notification?"
     );
 
@@ -90,7 +92,7 @@ export function NotificationsPage() {
       return;
     }
 
-    const confirmed = window.confirm(
+    const confirmed = await uiConfirm(
       "Are you sure you want to delete all notifications?"
     );
 
@@ -117,7 +119,7 @@ export function NotificationsPage() {
             className="table-btn invoice-back-btn"
             onClick={() => navigate(-1)}
           >
-            ← Back
+            <Icon name="arrow-left" size={15} /> Back
           </button>
 
           <h2>Notifications</h2>

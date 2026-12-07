@@ -1,0 +1,39 @@
+/* ---------------------------------------------------------
+   Init Cap (Title Case) - applied across the whole portal.
+   Display-only: stored data and typed values are never changed.
+   Opt out on any element with the class "no-initcap".
+--------------------------------------------------------- */
+
+body,
+body *:not(script):not(style) {
+  text-transform: capitalize;
+}
+
+input::placeholder,
+textarea::placeholder {
+  text-transform: capitalize;
+}
+
+/* Never transform values that must keep their exact case */
+input,
+textarea,
+input[type="email"],
+input[type="password"],
+input[type="url"],
+input[type="number"],
+input[type="date"],
+a[href^="mailto:"],
+code,
+pre,
+kbd,
+.no-initcap,
+.no-initcap * {
+  text-transform: none;
+}
+
+/* Keep placeholders of the exempt inputs untouched too */
+input[type="email"]::placeholder,
+input[type="password"]::placeholder,
+input[type="url"]::placeholder {
+  text-transform: none;
+}

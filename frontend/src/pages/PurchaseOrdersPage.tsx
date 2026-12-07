@@ -1,3 +1,5 @@
+import { StatusBadge } from "../components/StatusBadge";
+import { DATE_SORT_OPTIONS, sortRowsByDate, type DateSort } from "../lib/sortRows";
 import { ActionIconButton } from "../components/ActionIconButton";
 import {
   Fragment,
@@ -21,6 +23,7 @@ import type {
 } from "../types";
 
 import { exportRowsToCsv } from "../utils/exportCsv";
+import { buildSearchText, matchesSearch as textMatches } from "../lib/searchText";
 
 
 const money = (value: number) =>
@@ -1150,7 +1153,8 @@ export function PurchaseOrdersPage()
   // FILTERS
   // ============================================================
 
-  const filtered =
+  const [sortOrder, setSortOrder] = useState<DateSort>("newest");
+  const filteredRaw =
     useMemo(
       () =>
         summaries.filter(
@@ -1173,16 +1177,19 @@ export function PurchaseOrdersPage()
             const matchesSearch =
               !searchValue
               ||
-              [
-                row.poNumber,
-                row.status,
-                row.qcStatus
-              ]
-                .join(" ")
-                .toLowerCase()
-                .includes(
-                  searchValue
-                );
+              textMatches(
+                buildSearchText([
+                  row.poNumber,
+                  row.status,
+                  row.qcStatus,
+                  row.poDate,
+                  row.poAmount,
+                  row.availableAmount,
+                  row.totalGrns,
+                  row.currency
+                ]),
+                searchValue
+              );
 
             const matchesStatus =
               !status
@@ -1267,6 +1274,7 @@ export function PurchaseOrdersPage()
         to
       ]
     );
+  const filtered = useMemo(() => sortRowsByDate(filteredRaw, sortOrder, (row) => row.poDate), [filteredRaw, sortOrder]);
 
 
   useEffect(
@@ -1515,13 +1523,15 @@ export function PurchaseOrdersPage()
             <h2>
               Purchase Orders
             </h2>
-
-            <p>
-              Open purchase orders and live GRN availability from Oracle EBS.
-            </p>
           </div>
 
           <DataTableToolbar
+
+            sortValue={sortOrder}
+
+            onSortChange={(value) => setSortOrder(value as DateSort)}
+
+            sortOptions={DATE_SORT_OPTIONS}
             searchValue={search}
             onSearchChange={setSearch}
             searchPlaceholder="Search Purchase Orders..."
@@ -1592,7 +1602,8 @@ export function PurchaseOrdersPage()
                     key={
                       row.poNumber
                     }
-                    onClick={
+                    style={{ cursor: "pointer" }}
+                    onDoubleClick={
                       () =>
                       {
                         setSelected(
@@ -1635,15 +1646,7 @@ export function PurchaseOrdersPage()
                     </td>
 
                     <td>
-                      <span
-                        className={
-                          `status ${qcClass(
-                            row.qcStatus
-                          )}`
-                        }
-                      >
-                        {row.qcStatus}
-                      </span>
+                      <StatusBadge status={String((row.qcStatus) || "")} />
                     </td>
 
                     <td>
@@ -1782,9 +1785,7 @@ export function PurchaseOrdersPage()
                   {selected.poNumber}
                 </h2>
 
-                <span className="status green">
-                  {selected.status}
-                </span>
+                <StatusBadge status={String((selected.status) || "")} />
 
               </div>
 
@@ -2174,15 +2175,7 @@ export function PurchaseOrdersPage()
                             </td>
 
                             <td>
-                              <span
-                                className={
-                                  `status ${qcClass(
-                                    grn.status
-                                  )}`
-                                }
-                              >
-                                {grn.status}
-                              </span>
+                              <StatusBadge status={String((grn.status) || "")} />
                             </td>
 
                             <td style={{ paddingRight: "28px" }}>
@@ -2194,15 +2187,7 @@ export function PurchaseOrdersPage()
                                   );
 
                                 return (
-                                  <span
-                                    className={
-                                      `status ${invoiceStatusClass(
-                                        invoiceStatus
-                                      )}`
-                                    }
-                                  >
-                                    {invoiceStatus}
-                                  </span>
+                                  <StatusBadge status={String((invoiceStatus) || "")} />
                                 );
                               })()}
                             </td>

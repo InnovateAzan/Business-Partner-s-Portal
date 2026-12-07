@@ -1,3 +1,7 @@
+import { QcDetailsModal } from "../components/QcDetailsModal";
+import { StatusBadge } from "../components/StatusBadge";
+import { useGlobalFilter, statusKey as gfStatusKey, ageBucketKey as gfAgeKey } from "../lib/globalFilter";
+import { ListToolbar } from "../components/ListToolbar";
 import { ActionIconButton } from "../components/ActionIconButton";
 import {
   useEffect,
@@ -16,6 +20,7 @@ import type {
 import {
   exportRowsToCsv,
 } from "../utils/exportCsv";
+import { buildSearchText, matchesSearch } from "../lib/searchText";
 
 function formatDate(
   value?: string | null
@@ -293,6 +298,7 @@ export function SupplyChainQcPendingPage() {
   // FILTER
   // ============================================================
 
+  const gf = useGlobalFilter();
   const filtered =
     useMemo(
       () => {
@@ -305,6 +311,9 @@ export function SupplyChainQcPendingPage() {
           (
             row
           ) => {
+            if (gf.vendor && String(row.vendorName || "").trim() !== gf.vendor) return false;
+            if (gf.po && String(row.poNumber || "").trim() !== gf.po) return false;
+            if (gf.age) { const d = new Date(row.grnDate || ""); const days = Number.isNaN(d.getTime()) ? 0 : Math.max(0, Math.floor((Date.now() - d.getTime()) / 86400000)); if (gfAgeKey(days) !== gf.age) return false; }
             if (
               vendor
               &&
@@ -320,7 +329,7 @@ export function SupplyChainQcPendingPage() {
               return true;
             }
 
-            return [
+            return matchesSearch(buildSearchText([
               row.vendorName,
               row.vendorCode,
               row.oracleVendorId,
@@ -332,17 +341,7 @@ export function SupplyChainQcPendingPage() {
               row.itemDescription,
               row.qcStatus,
               row.oracleQcStatus,
-            ]
-              .filter(
-                Boolean
-              )
-              .join(
-                " "
-              )
-              .toLowerCase()
-              .includes(
-                query
-              );
+            ]), query);
           }
         );
       },
@@ -350,6 +349,7 @@ export function SupplyChainQcPendingPage() {
         rows,
         search,
         vendor,
+        gf,
       ]
     );
 
@@ -536,165 +536,15 @@ export function SupplyChainQcPendingPage() {
           </p>
         </div>
 
-        <div
-          style={{
-            marginLeft:
-              "auto",
-
-            display:
-              "flex",
-
-            alignItems:
-              "center",
-
-            justifyContent:
-              "flex-end",
-
-            gap:
-              "10px",
-
-            flexWrap:
-              "wrap",
-          }}
-        >
-          <input
-            value={
-              search
-            }
-            onChange={
-              (
-                event
-              ) =>
-                setSearch(
-                  event
-                    .target
-                    .value
-                )
-            }
-            placeholder="Search vendor, PO, PR or item..."
-            style={{
-              width:
-                "320px",
-
-              minWidth:
-                "240px",
-
-              height:
-                "42px",
-
-              border:
-                "1px solid #d7dfdc",
-
-              borderRadius:
-                "7px",
-
-              padding:
-                "0 12px",
-
-              background:
-                "#ffffff",
-
-              outline:
-                "none",
-
-              boxSizing:
-                "border-box",
-            }}
+<div style={{ marginLeft: "auto", flex: "1 1 460px", maxWidth: 640 }}>
+          <ListToolbar
+            searchValue={search}
+            onSearchChange={setSearch}
+            searchPlaceholder="Search vendor, PO, PR or item..."
+            filters={[{ key: "vendor", label: "Vendor", value: vendor, onChange: setVendor, allLabel: "All Active Vendors", options: vendors.map((name) => ({ value: name, label: name })) }]}
+            onExport={exportRows}
+            exportDisabled={filtered.length === 0}
           />
-
-          <select
-            value={
-              vendor
-            }
-            onChange={
-              (
-                event
-              ) =>
-                setVendor(
-                  event
-                    .target
-                    .value
-                )
-            }
-            style={{
-              width:
-                "235px",
-
-              minWidth:
-                "190px",
-
-              height:
-                "42px",
-
-              border:
-                "1px solid #d7dfdc",
-
-              borderRadius:
-                "7px",
-
-              padding:
-                "0 12px",
-
-              background:
-                "#ffffff",
-
-              outline:
-                "none",
-
-              boxSizing:
-                "border-box",
-            }}
-          >
-            <option value="">
-              All Active Vendors
-            </option>
-
-            {vendors.map(
-              (
-                name
-              ) => (
-                <option
-                  key={
-                    name
-                  }
-                  value={
-                    name
-                  }
-                >
-                  {
-                    name
-                  }
-                </option>
-              )
-            )}
-          </select>
-
-          <button
-            type="button"
-            className="primary-btn bpp-export-btn"
-            onClick={
-              exportRows
-            }
-            disabled={
-              filtered.length ===
-              0
-            }
-            style={{
-              height:
-                "42px",
-
-              minWidth:
-                "100px",
-
-              padding:
-                "0 18px",
-
-              whiteSpace:
-                "nowrap",
-            }}
-          >
-            Export
-          </button>
         </div>
       </div>
 
@@ -823,9 +673,7 @@ export function SupplyChainQcPendingPage() {
                       </td>
 
                       <td>
-                        <span className="role-status orange">
-                          Pending with QC
-                        </span>
+                        <StatusBadge status="Pending with QC" />
                       </td>
 
                       <td>
@@ -939,376 +787,7 @@ export function SupplyChainQcPendingPage() {
           VIEW DETAILS MODAL
       ======================================================== */}
 
-      {selectedRow && (
-        <div
-          role="presentation"
-          onMouseDown={
-            (
-              event
-            ) => {
-              if (
-                event.target ===
-                event.currentTarget
-              ) {
-                closeDetails();
-              }
-            }
-          }
-          style={{
-            position:
-              "fixed",
-
-            inset:
-              0,
-
-            zIndex:
-              9999,
-
-            display:
-              "flex",
-
-            alignItems:
-              "center",
-
-            justifyContent:
-              "center",
-
-            padding:
-              "24px",
-
-            background:
-              "rgba(15, 23, 42, 0.48)",
-
-            backdropFilter:
-              "blur(2px)",
-          }}
-        >
-          <section
-            role="dialog"
-            aria-modal="true"
-            aria-label="QC Pending GRN Details"
-            style={{
-              width:
-                "min(900px, 96vw)",
-
-              maxHeight:
-                "90vh",
-
-              overflowY:
-                "auto",
-
-              background:
-                "#ffffff",
-
-              borderRadius:
-                "16px",
-
-              boxShadow:
-                "0 24px 70px rgba(15, 23, 42, 0.28)",
-
-              border:
-                "1px solid #e4e9e7",
-            }}
-          >
-            {/* ==================================================
-                MODAL HEADER
-            ================================================== */}
-
-            <div
-              style={{
-                display:
-                  "flex",
-
-                alignItems:
-                  "flex-start",
-
-                justifyContent:
-                  "space-between",
-
-                gap:
-                  "20px",
-
-                padding:
-                  "22px 24px",
-
-                borderBottom:
-                  "1px solid #e4e9e7",
-              }}
-            >
-              <div>
-                <h3
-                  style={{
-                    margin:
-                      0,
-
-                    fontSize:
-                      "20px",
-                  }}
-                >
-                  QC Pending Details
-                </h3>
-
-                <p
-                  style={{
-                    margin:
-                      "6px 0 0",
-
-                    color:
-                      "#667085",
-
-                    fontSize:
-                      "14px",
-                  }}
-                >
-                  Complete PO, PR, GRN, item and QC information.
-                </p>
-              </div>
-
-              <button
-                type="button"
-                onClick={
-                  closeDetails
-                }
-                aria-label="Close"
-                style={{
-                  width:
-                    "38px",
-
-                  height:
-                    "38px",
-
-                  display:
-                    "grid",
-
-                  placeItems:
-                    "center",
-
-                  border:
-                    "1px solid #d7dfdc",
-
-                  borderRadius:
-                    "8px",
-
-                  background:
-                    "#ffffff",
-
-                  cursor:
-                    "pointer",
-
-                  fontSize:
-                    "22px",
-
-                  lineHeight:
-                    1,
-                }}
-              >
-                ×
-              </button>
-            </div>
-
-            {/* ==================================================
-                DETAILS
-            ================================================== */}
-
-            <div
-              style={{
-                padding:
-                  "24px",
-              }}
-            >
-              <div
-                style={{
-                  display:
-                    "grid",
-
-                  gridTemplateColumns:
-                    "repeat(2, minmax(0, 1fr))",
-
-                  gap:
-                    "14px",
-                }}
-              >
-                <DetailField
-                  label="Vendor Name"
-                  value={
-                    selectedRow.vendorName
-                  }
-                />
-
-                <DetailField
-                  label="Vendor Code"
-                  value={
-                    displayValue(
-                      selectedRow.vendorCode
-                    )
-                  }
-                />
-
-                <DetailField
-                  label="Oracle Vendor ID"
-                  value={
-                    selectedRow.oracleVendorId
-                  }
-                />
-
-                <DetailField
-                  label="PO Number"
-                  value={
-                    selectedRow.poNumber
-                  }
-                />
-
-                {/* NEW */}
-                <DetailField
-                  label="PO Date"
-                  value={
-                    formatDate(
-                      selectedRow.poDate
-                    )
-                  }
-                />
-
-                <DetailField
-                  label="PR Number"
-                  value={
-                    displayValue(
-                      selectedRow.prNumber
-                    )
-                  }
-                />
-
-                <DetailField
-                  label="PO Line Number"
-                  value={
-                    displayValue(
-                      selectedRow.poLineNumber
-                    )
-                  }
-                />
-
-                <DetailField
-                  label="GRN Number"
-                  value={
-                    displayValue(
-                      selectedRow.grnNumber
-                    )
-                  }
-                />
-
-                <DetailField
-                  label="GRN Date"
-                  value={
-                    formatDate(
-                      selectedRow.grnDate
-                    )
-                  }
-                />
-
-                <DetailField
-                  label="Item Code"
-                  value={
-                    displayValue(
-                      selectedRow.itemCode
-                    )
-                  }
-                />
-
-                <DetailField
-                  label="UOM"
-                  value={
-                    displayValue(
-                      selectedRow.uom
-                    )
-                  }
-                />
-
-                <DetailField
-                  label="Received Quantity"
-                  value={
-                    formatQuantity(
-                      selectedRow.receivedQuantity
-                    )
-                  }
-                />
-
-                <DetailField
-                  label="QC Status"
-                  value={
-                    selectedRow.qcStatus
-                  }
-                />
-
-                <DetailField
-                  label="Oracle QC Status"
-                  value={
-                    displayValue(
-                      selectedRow.oracleQcStatus
-                    )
-                  }
-                />
-
-                <DetailField
-                  label="Aging"
-                  value={
-                    `${selectedRow.agingDays} day${
-                      selectedRow.agingDays ===
-                      1
-                        ? ""
-                        : "s"
-                    }`
-                  }
-                />
-
-                <div
-                  style={{
-                    gridColumn:
-                      "1 / -1",
-                  }}
-                >
-                  <DetailField
-                    label="Item Description"
-                    value={
-                      displayValue(
-                        selectedRow.itemDescription
-                      )
-                    }
-                  />
-                </div>
-              </div>
-            </div>
-
-            {/* ==================================================
-                FOOTER
-            ================================================== */}
-
-            <div
-              style={{
-                display:
-                  "flex",
-
-                justifyContent:
-                  "flex-end",
-
-                padding:
-                  "16px 24px",
-
-                borderTop:
-                  "1px solid #e4e9e7",
-              }}
-            >
-              <button
-                type="button"
-                className="primary-btn"
-                onClick={
-                  closeDetails
-                }
-              >
-                Close
-              </button>
-            </div>
-          </section>
-        </div>
-      )}
+      {selectedRow && <QcDetailsModal row={selectedRow} onClose={closeDetails} />}
     </section>
   );
 }

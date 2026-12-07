@@ -40,3 +40,33 @@ All endpoints require authentication. Eligibility checks include unpaid, no post
 - Submit new request, approve: without configured adapter, verify `APPROVED_PENDING_INTEGRATION` (not `UPDATED`).
 - With a verified Oracle adapter on clone EBS, approve and check all invoice dates, accounting periods, logs and user/head history.
 - Test bulk partial failures, duplicate requests, closed period, paid/accounted invoices, stale Oracle state, retry idempotency and authorization.
+
+## Update 2026-11-12 — Oracle integration hardening
+1. Run `backend/BusinessPartnerPortal.Api/Sql/20261112_gl_date_revision_integration.sql` on the portal PostgreSQL DB (after the original script). Required before deploying the new backend.
+2. Adapter contract (single Oracle write path): `POST GL_DATE_UPDATE_API_URL` (`{invoiceId}` placeholder supported, e.g. `https://host/invoices/{invoiceId}/gl-date`), Bearer `GL_DATE_UPDATE_API_TOKEN`, headers `Idempotency-Key` (item id) and `X-Correlation-ID`. Body includes `glDate` (`yyyy-MM-dd`) plus `invoiceId, orgId, ledgerId, originalGlDate, revisedGlDate, requestId, itemId, correlationId`. Optional response `{ "status":"S|E", "message":"..." }` (or `p_status`/`p_message`). Optional `GL_DATE_UPDATE_API_TIMEOUT_SECONDS` (default 60).
+3. The adapter's credentials, `p_user_id`, `p_resp_id`, `p_resp_appl_id` live on the adapter side, never in the portal.
+4. Before enabling, run `database/oracle-gl-date-procedure-verify.sql` in an Oracle clone and have EBS/Payables confirm `XX_UPDATE_INVOICE_GL_DATE` uses supported APIs and updates header, lines and distributions.
+5. `UPDATED` is set only after the portal re-reads Oracle and sees the revised date on header, all lines and all distributions.
+6. New endpoint: `GET /api/v1/gl-date-revisions/requests/{id}/audit`.
+
+## Update 2026-12-02 — Oracle adapter project (`backend/GlDateAdapter`)
+Small .NET 8 minimal API that connects the portal contract to `APPS.XX_UPDATE_INVOICE_GL_DATE`. **Not yet compiled or tested against Oracle** (no .NET SDK / Oracle access when written).
+
+**Behaviour**
+- `POST /invoices/{invoiceId}/gl-date`, body `{ "glDate": "yyyy-MM-dd" }` (extra portal fields are ignored). `GET /health` needs no token.
+- Bearer token (`ADAPTER_TOKEN`) checked in constant time. 401 if wrong.
+- `ADAPTER_PROCEDURE_APPROVED=false` (default) → 403 on every update, nothing touches Oracle.
+- Read-only pre-check: if header, lines and distributions already have the date → 200 `S`, procedure not called (safe retries).
+- Procedure runs in a transaction: commit only on `S`; rollback on `E` or unknown.
+- `S` → 200, `E` → 422, anything else / Oracle exception → 500 (portal treats 5xx as outcome-unknown). 404 if invoice missing, 409 if same invoice already running, 400 for bad body.
+- Logs carry `X-Correlation-ID`, invoice id and `Idempotency-Key`. Oracle error detail stays in the log only.
+- All settings come from environment variables; see `backend/GlDateAdapter/.env.example`.
+
+**Steps**
+1. On an Oracle clone run `database/oracle-gl-date-procedure-verify.sql`; EBS/Payables must confirm the procedure uses supported APIs and updates header, lines and distributions.
+2. `dotnet build backend/GlDateAdapter` and `dotnet build backend/BusinessPartnerPortal.Api`.
+3. Deploy the adapter on an internal server with HTTPS (port 5443), set the variables, keep `ADAPTER_PROCEDURE_APPROVED=false` until step 1 is signed off, then set it to `true`.
+4. Portal `.env`: `GL_DATE_UPDATE_API_URL=https://<adapter-host>:5443/invoices/{invoiceId}/gl-date` and `GL_DATE_UPDATE_API_TOKEN=<same as ADAPTER_TOKEN>`.
+5. On the clone: submit → approve → expect `UPDATED`, then check the date in Oracle. Only then go to production.
+
+**Verify during testing:** whether the procedure commits itself (adapter commit is harmless either way), and the AP/XLA accounting restrictions (the adapter pre-check does not replace the procedure's own validation).

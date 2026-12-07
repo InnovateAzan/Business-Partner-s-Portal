@@ -6,19 +6,16 @@ dotnet restore
 dotnet build
 dotnet run
 
-
 dotnet publish -c Release -o publish  
 
 
 
-
-*****  Frontend — Terminal 2  *******
+******  Frontend — Terminal 2  *******
 
 cd "D:\Projects\Bussiness Partner Portal\business-partner-portal\frontend"
 
 npm install
 npm run dev
-
 
 
 http://10.4.3.79:8099

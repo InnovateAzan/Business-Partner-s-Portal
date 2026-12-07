@@ -55,6 +55,53 @@ public static class AuthEndpoints
                 );
 
         // ========================================================
+        // CURRENT USER (live roles/permissions, so role changes show without re-login)
+        // ========================================================
+        group.MapGet(
+            "/me",
+            async (
+                CurrentUser current,
+                AppDbContext db,
+                CancellationToken ct) =>
+            {
+                var user =
+                    await db.Users.FirstOrDefaultAsync(
+                        x => x.Id == current.UserId && x.IsActive, ct)
+                    ?? throw new ApiException(401, "Session is no longer valid.");
+
+                var roles =
+                    await (from ur in db.UserRoles
+                           join r in db.Roles on ur.RoleId equals r.Id
+                           where ur.UserId == user.Id
+                           select r.Code)
+                        .ToListAsync(ct);
+
+                var permissions =
+                    await (from ur in db.UserRoles
+                           join rp in db.RolePermissions on ur.RoleId equals rp.RoleId
+                           join p in db.Permissions on rp.PermissionId equals p.Id
+                           where ur.UserId == user.Id
+                           select p.Code)
+                        .Distinct()
+                        .ToListAsync(ct);
+
+                var vendorId = await current.GetVendorIdAsync(ct);
+
+                return Results.Ok(
+                    new
+                    {
+                        id = user.Id,
+                        fullName = user.FullName,
+                        email = user.Email,
+                        userType = user.UserType,
+                        roles,
+                        permissions,
+                        vendorId
+                    });
+            })
+            .RequireAuthorization();
+
+        // ========================================================
         // LOGIN
         // ========================================================
 

@@ -1,3 +1,4 @@
+import { Icon } from "../components/Icons";
 import { useEffect, useRef, useState } from "react";
 import { Link, useNavigate, useSearchParams } from "react-router-dom";
 import { requestPasswordReset, resetPassword, resendLoginOtp, verifyLoginOtp } from "../api/auth";
@@ -146,7 +147,7 @@ export function ResetPasswordPage() {
     return (
       <main className="set-password-page">
         <section className="set-password-card set-password-success">
-          <div className="set-password-success-icon">✓</div>
+          <div className="set-password-success-icon"><Icon name="tick" size={22} /></div>
 
           <h1>Password Reset</h1>
 
@@ -259,22 +260,22 @@ export function ResetPasswordPage() {
 
           <div className="set-password-rules">
             <div className={passwordRules.length ? "valid" : ""}>
-              <span>{passwordRules.length ? "✓" : "○"}</span>
+              <span>{passwordRules.length ? <Icon name="tick" size={12} /> : <Icon name="circle" size={12} />}</span>
               Minimum 8 characters
             </div>
 
             <div className={passwordRules.uppercase ? "valid" : ""}>
-              <span>{passwordRules.uppercase ? "✓" : "○"}</span>
+              <span>{passwordRules.uppercase ? <Icon name="tick" size={12} /> : <Icon name="circle" size={12} />}</span>
               At least one uppercase letter
             </div>
 
             <div className={passwordRules.lowercase ? "valid" : ""}>
-              <span>{passwordRules.lowercase ? "✓" : "○"}</span>
+              <span>{passwordRules.lowercase ? <Icon name="tick" size={12} /> : <Icon name="circle" size={12} />}</span>
               At least one lowercase letter
             </div>
 
             <div className={passwordRules.number ? "valid" : ""}>
-              <span>{passwordRules.number ? "✓" : "○"}</span>
+              <span>{passwordRules.number ? <Icon name="tick" size={12} /> : <Icon name="circle" size={12} />}</span>
               At least one number
             </div>
           </div>
@@ -348,7 +349,7 @@ export function ResetPasswordPage() {
                 passwordsMatch ? "valid" : "invalid"
               }`}
             >
-              {passwordsMatch ? "✓ Passwords match" : "Passwords do not match"}
+              {passwordsMatch ? <><Icon name="tick" size={13} /> Passwords match</> : "Passwords do not match"}
             </div>
           )}
 

@@ -1,0 +1,74 @@
+    // ============================================================
+    // EMAIL PROVIDER (SMTP or Microsoft Graph) - single send path for every portal email
+    // ============================================================
+
+    /// <summary>EMAIL_PROVIDER: SMTP (default when unset, keeps legacy behaviour) or GRAPH. No automatic fallback.</summary>
+    public string ProviderName
+    {
+        get
+        {
+            var value = (GetSetting("EMAIL_PROVIDER") ?? "SMTP").Trim().ToUpperInvariant();
+            if (value is "SMTP" or "GRAPH") return value;
+            throw new InvalidOperationException("EMAIL_PROVIDER must be SMTP or GRAPH.");
+        }
+    }
+
+    /// <summary>Non-secret description of the active email configuration (for the admin test endpoint).</summary>
+    public object DescribeConfiguration()
+    {
+        var provider = ProviderName;
+        if (provider == "GRAPH")
+        {
+            var s = _graph.LoadSettings();
+            return new { provider, sender = s.SenderEmail, missingSettings = s.Missing() };
+        }
+        return new { provider, sender = GetSetting("SMTP_FROM") ?? GetSetting("SMTP_USERNAME"), missingSettings = Array.Empty<string>() };
+    }
+
+    public Task SendTestEmailAsync(string recipient, CancellationToken ct) =>
+        SendEmailAsync(
+            recipient,
+            "Business Partner Portal - email test",
+            "<p>This is a test email from the Pakistan Cables Business Partner Portal. If you received it, the configured email provider is working.</p>",
+            ct);
+
+    private async Task SendEmailAsync(
+        string recipient,
+        string subject,
+        string htmlBody,
+        CancellationToken ct)
+    {
+        var provider = ProviderName;
+        string? sender = null;
+        string status;
+        try
+        {
+            if (provider == "GRAPH")
+            {
+                var result = await _graph.SendAsync(recipient, subject, htmlBody, ct);
+                sender = result.Sender;
+                status = "HTTP " + result.StatusCode;
+            }
+            else
+            {
+                sender = await SendViaSmtpAsync(recipient, subject, htmlBody, ct);
+                status = sender == null ? "SKIPPED_SMTP_DISABLED" : "SMTP_ACCEPTED";
+            }
+
+            _logger.LogInformation(
+                "EMAIL_SENT Provider={Provider} Sender={Sender} Recipient={Recipient} Subject={Subject} Status={Status} Timestamp={Timestamp:o}",
+                provider, sender, recipient, subject, status, DateTimeOffset.UtcNow);
+        }
+        catch (Exception ex) when (ex is not OperationCanceledException)
+        {
+            var failedStatus = ex is GraphMailException g && g.StatusCode.HasValue ? "HTTP " + g.StatusCode : "FAILED";
+            _logger.LogError(
+                "EMAIL_FAILED Provider={Provider} Sender={Sender} Recipient={Recipient} Subject={Subject} Status={Status} Timestamp={Timestamp:o} Error={Error}",
+                provider, sender ?? ConfiguredSender(provider), recipient, subject, failedStatus, DateTimeOffset.UtcNow, ex.Message);
+            throw;
+        }
+    }
+
+    private string? ConfiguredSender(string provider) =>
+        provider == "GRAPH" ? _graph.LoadSettings().SenderEmail : GetSetting("SMTP_FROM") ?? GetSetting("SMTP_USERNAME");
+

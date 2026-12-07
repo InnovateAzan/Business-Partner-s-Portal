@@ -1,0 +1,42 @@
+.gl-tabs { display: inline-flex; gap: 4px; padding: 4px; background: #eef3f0; border-radius: 12px; }
+.gl-tab { padding: 8px 16px; border: 0; border-radius: 9px; background: transparent; color: #3f524a; font-size: 13px; font-weight: 600; cursor: pointer; transition: background .15s, color .15s, box-shadow .15s; }
+.gl-tab:hover { background: rgba(8,126,74,.1); }
+.gl-tab.active { background: #087e4a; color: #fff; box-shadow: 0 2px 6px rgba(8,126,74,.3); }
+
+.gl-form { padding: 22px; border: 1px solid #e3ebe6; border-radius: 14px; margin-bottom: 22px; background: linear-gradient(180deg, #fbfdfc, #f4f8f6); }
+.gl-form-title { margin: 0 0 18px; font-size: 17px; font-weight: 700; color: #14231c; }
+.gl-form-grid { display: grid; grid-template-columns: minmax(240px, 360px) minmax(160px, 1fr); gap: 18px; align-items: end; }
+.gl-field { display: flex; flex-direction: column; gap: 6px; }
+.gl-field-wide { margin-top: 16px; }
+.gl-field > span { font-size: 12px; font-weight: 600; letter-spacing: .02em; color: #5b6e65; }
+.gl-field input, .gl-field textarea { width: 100%; box-sizing: border-box; padding: 10px 12px; border: 1px solid #d5dfda; border-radius: 10px; background: #fff; font: inherit; font-size: 14px; color: #14231c; transition: border-color .15s, box-shadow .15s; }
+.gl-field input { height: 42px; }
+.gl-field textarea { resize: vertical; min-height: 84px; }
+.gl-field input:focus, .gl-field textarea:focus { outline: none; border-color: #087e4a; box-shadow: 0 0 0 3px rgba(8,126,74,.15); }
+.gl-count { display: inline-flex; align-items: center; justify-content: center; align-self: flex-start; min-width: 42px; height: 42px; padding: 0 14px; border-radius: 10px; background: #e6f4ec; color: #087e4a; font-size: 17px; }
+.gl-submit { padding: 11px 22px; border: 0; border-radius: 10px; background: #087e4a; color: #fff; font-size: 14px; font-weight: 600; cursor: pointer; box-shadow: 0 2px 8px rgba(8,126,74,.28); transition: transform .12s, box-shadow .12s, opacity .15s; }
+.gl-submit:hover:not(:disabled) { transform: translateY(-1px); box-shadow: 0 4px 12px rgba(8,126,74,.35); }
+.gl-submit:disabled { opacity: .45; cursor: not-allowed; box-shadow: none; }
+@media (max-width: 640px) { .gl-form-grid { grid-template-columns: 1fr; } }
+
+.gl-modal-backdrop { position: fixed; inset: 0; z-index: 1000; display: grid; place-items: center; padding: 20px; background: rgba(15,30,24,.45); }
+.gl-modal { width: min(640px, 100%); max-height: 88vh; overflow: auto; padding: 22px; border-radius: 16px; background: #fff; box-shadow: 0 24px 60px rgba(0,0,0,.25); }
+.gl-modal-head { display: flex; justify-content: space-between; align-items: flex-start; gap: 12px; margin-bottom: 16px; }
+.gl-modal-head h3 { margin: 0; font-size: 18px; }
+.gl-modal-head span { font-size: 12px; color: #64748b; }
+.gl-modal-close { width: 34px; height: 34px; border: 0; border-radius: 50%; background: #eef3f0; font-size: 20px; line-height: 1; cursor: pointer; }
+.gl-modal-close:hover { background: #dfeee6; }
+.gl-modal-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px 18px; margin: 0; }
+.gl-modal-grid div { padding: 10px 12px; border-radius: 10px; background: #f6f9f7; }
+.gl-modal-grid dt { font-size: 11px; font-weight: 600; letter-spacing: .03em; color: #6b7d74; }
+.gl-modal-grid dd { margin: 3px 0 0; font-size: 14px; font-weight: 600; color: #14231c; word-break: break-word; }
+.gl-modal-wide { grid-column: 1 / -1; }
+.gl-modal-note { margin: 14px 0 0; font-size: 12px; color: #64748b; }
+@media (max-width: 560px) { .gl-modal-grid { grid-template-columns: 1fr; } }
+
+.gl-row { cursor: pointer; transition: background .12s; }
+.gl-row:hover { background: #f4f9f6; }
+.gl-modal-actions { display: flex; justify-content: flex-end; gap: 10px; margin-top: 18px; }
+.gl-modal-secondary { padding: 10px 16px; border: 1px solid #cfe0d6; border-radius: 10px; background: #fff; color: #1d4d36; font-size: 13px; font-weight: 600; cursor: pointer; }
+.gl-modal-secondary:hover:not(:disabled) { background: #eef7f1; }
+.gl-modal-secondary:disabled { opacity: .6; cursor: default; }
