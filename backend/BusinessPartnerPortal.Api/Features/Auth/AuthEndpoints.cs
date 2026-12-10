@@ -111,6 +111,7 @@ public static class AuthEndpoints
                 LoginRequest request,
                 AppDbContext db,
                 JwtTokenService jwt,
+                MicrosoftSsoService ssoService,
                 EmailOtpSender emailSender,
                 IConfiguration config,
                 HttpContext http,
@@ -276,6 +277,8 @@ public static class AuthEndpoints
                 // ====================================================
                 // SUCCESSFUL LOGIN
                 // ====================================================
+
+                await MicrosoftSsoEndpoints.EnsurePasswordLoginAllowedAsync(user, ssoService, db, ct);
 
                 user.FailedLoginAttempts =
                     0;
@@ -1440,6 +1443,8 @@ public static class AuthEndpoints
         )
         .AllowAnonymous();
 
+        MicrosoftSsoEndpoints.Map(group);
+
         return app;
     }
 
@@ -1527,7 +1532,7 @@ public static class AuthEndpoints
     // CREATE LOGIN RESPONSE
     // ============================================================
 
-    private static async Task<IResult>
+    internal static async Task<IResult>
         CreateLoginResponseAsync(
             User user,
             AppDbContext db,

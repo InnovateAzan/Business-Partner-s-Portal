@@ -23,6 +23,7 @@ import {
 import {
   LoginPage,
 } from "./pages/LoginPage";
+import { SsoCallbackPage } from "./pages/SsoCallbackPage";
 
 import {
   SignupPage,
@@ -165,6 +166,8 @@ export default function App() {
         {/* =============================================
             PUBLIC ROUTES
         ============================================= */}
+
+        <Route path="/sso-callback" element={<SsoCallbackPage />} />
 
         <Route
           path="/login"

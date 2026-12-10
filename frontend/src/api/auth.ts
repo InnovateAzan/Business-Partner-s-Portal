@@ -15,3 +15,9 @@ export async function getMe(): Promise<SessionUser> {
   const { data } = await api.get<SessionUser>("/auth/me");
   return data;
 }
+
+export interface SsoConfig { enabled: boolean; enforce: boolean; domain: string; }
+export async function getSsoConfig(): Promise<SsoConfig> { const { data } = await api.get<SsoConfig>("/auth/sso-config"); return data; }
+export async function exchangeSsoCode(code: string): Promise<LoginResponse> { const { data } = await api.post<LoginResponse>("/auth/microsoft/exchange", { code }); return data; }
+/** Full-page navigation target that starts the Microsoft sign-in (backend redirects to Microsoft). */
+export function microsoftStartUrl(loginHint?: string): string { const base = `${String(api.defaults.baseURL ?? "/api/v1").replace(/\/$/, "")}/auth/microsoft/start`; return loginHint ? `${base}?login_hint=${encodeURIComponent(loginHint)}` : base; }

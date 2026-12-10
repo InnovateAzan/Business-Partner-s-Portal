@@ -1,4 +1,5 @@
 import { StatusBadge } from "../components/StatusBadge";
+import { ListToolbar } from "../components/ListToolbar";
 import { toast, uiConfirm } from "../lib/ui";
 import { PageSkeleton } from "../components/PageSkeleton";
 import { ActionIconButton } from "../components/ActionIconButton";
@@ -1722,9 +1723,22 @@ export function UsersRolesPage() {
 
 
 
-  const usersPaging = useRecordsPagination(users.length);
+  const [userSearch, setUserSearch] = useState("");
+  const [roleSearch, setRoleSearch] = useState("");
+  const filteredUsers = users.filter((u) => {
+    const q = userSearch.trim().toLowerCase();
+    if (!q) return true;
+    return [u.fullName, u.email, u.userType, u.isActive ? "active" : "inactive", ...(u.roles ?? [])]
+      .some((v) => String(v ?? "").toLowerCase().includes(q));
+  });
+  const filteredRoles = roles.filter((r) => {
+    const q = roleSearch.trim().toLowerCase();
+    if (!q) return true;
+    return [r.name, r.code].some((v) => String(v ?? "").toLowerCase().includes(q));
+  });
+  const usersPaging = useRecordsPagination(filteredUsers.length, [userSearch]);
 
-  const rolesPaging = useRecordsPagination(roles.length);
+  const rolesPaging = useRecordsPagination(filteredRoles.length, [roleSearch]);
 
 
 
@@ -1763,6 +1777,15 @@ export function UsersRolesPage() {
           </p>
 
         </div>
+        <div style={{ flex: "0 0 auto", marginLeft: "auto" }}>
+          <ListToolbar
+            searchValue={activeTab === "USERS" ? userSearch : roleSearch}
+            onSearchChange={activeTab === "USERS" ? setUserSearch : setRoleSearch}
+            searchPlaceholder={activeTab === "USERS" ? "Search name, email, type or role..." : "Search roles..."}
+            filters={[]}
+          />
+        </div>
+
 <div className="users-roles-tabs">
 
         <button
@@ -1871,11 +1894,11 @@ export function UsersRolesPage() {
 
               <strong>
 
-                {users.length}
+                {filteredUsers.length}
 
               </strong>{" "}
 
-              {users.length === 1
+              {filteredUsers.length === 1
 
                 ? "user"
 
@@ -1931,7 +1954,7 @@ export function UsersRolesPage() {
 
               <tbody>
 
-                {users.slice(usersPaging.start, usersPaging.end).map(
+                {filteredUsers.slice(usersPaging.start, usersPaging.end).map(
 
                   (user) => (
 
@@ -2059,7 +2082,7 @@ export function UsersRolesPage() {
 
 
 
-                {users.length ===
+                {filteredUsers.length ===
 
                   0 && (
 
@@ -2085,7 +2108,7 @@ export function UsersRolesPage() {
 
             </table>
 
-            <RecordsPagination total={users.length} page={usersPaging.page} pages={usersPaging.pages} onPage={usersPaging.setPage} noun="users" />
+            <RecordsPagination total={filteredUsers.length} page={usersPaging.page} pages={usersPaging.pages} onPage={usersPaging.setPage} noun="users" />
 
           </div>
 
@@ -2109,11 +2132,11 @@ export function UsersRolesPage() {
 
               <strong>
 
-                {roles.length}
+                {filteredRoles.length}
 
               </strong>{" "}
 
-              {roles.length === 1
+              {filteredRoles.length === 1
 
                 ? "role"
 
@@ -2171,7 +2194,7 @@ export function UsersRolesPage() {
 
               <tbody>
 
-                {roles.slice(rolesPaging.start, rolesPaging.end).map(
+                {filteredRoles.slice(rolesPaging.start, rolesPaging.end).map(
 
                   (role) => (
 
@@ -2301,7 +2324,7 @@ export function UsersRolesPage() {
 
 
 
-                {roles.length ===
+                {filteredRoles.length ===
 
                   0 && (
 
@@ -2327,7 +2350,7 @@ export function UsersRolesPage() {
 
             </table>
 
-            <RecordsPagination total={roles.length} page={rolesPaging.page} pages={rolesPaging.pages} onPage={rolesPaging.setPage} noun="roles" />
+            <RecordsPagination total={filteredRoles.length} page={rolesPaging.page} pages={rolesPaging.pages} onPage={rolesPaging.setPage} noun="roles" />
 
           </div>
 

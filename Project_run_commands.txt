@@ -46,5 +46,5 @@ git remote -v
 git branch -M development
 git status
 git add .
-git commit -m "Project Version 3.0.0 Ui Improve - buttons"
+git commit -m "Project Version 4.0.0 Ui Improve"
 git push -u origin HEAD:development --force

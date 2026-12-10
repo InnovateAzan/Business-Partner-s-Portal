@@ -420,3 +420,107 @@ input[type=date]{cursor:pointer}
 
 /* Vendor Access: smaller Add Vendor button */
 .page-card .vendor-add-btn.primary-btn,.vendor-add-btn{height:38px!important;min-height:38px!important;padding:0 16px!important;font-size:13px!important;gap:6px!important;border-radius:10px!important}
+
+/* ===== Hover feedback on page content (tables, buttons, tabs, toolbar) ===== */
+@media (hover:hover) and (pointer:fine){
+  .page-card tbody tr,.data-table tbody tr{transition:background-color .15s ease}
+  .page-card tbody tr:hover>td,.data-table tbody tr:hover>td{background:#eef8f2!important}
+
+  .users-roles-tabs button,.list-toolbar-export,.list-toolbar .lt-filter-btn,.list-toolbar-filters,.list-toolbar button{transition:background-color .15s ease,color .15s ease,border-color .15s ease,transform .15s ease,box-shadow .15s ease}
+  .users-roles-tabs button:not(.active):hover{background:#e6f3ec;color:#087c45}
+  .list-toolbar-export:hover:not(:disabled){background:#e6f3ec!important;color:#087c45!important;transform:translateY(-1px)}
+  .list-toolbar button:not(.list-toolbar-export):hover{background:#e6f3ec;color:#087c45}
+  .list-toolbar-search:hover{border-color:#9bcab0!important;box-shadow:0 2px 8px rgba(8,124,69,.08)}
+
+  .primary-btn:hover:not(:disabled){transform:translateY(-1px);box-shadow:0 6px 14px rgba(8,124,69,.28)}
+  .secondary-btn:hover:not(:disabled){transform:translateY(-1px)}
+  .records-pagination button:hover:not(:disabled),.po-pagination button:hover:not(:disabled){background:#e6f3ec;border-color:#9bcab0;color:#087c45}
+  .role-chip:hover,.status-badge:hover{filter:brightness(.97)}
+}
+@media (hover:hover) and (pointer:fine){.table-btn{transition:background-color .15s ease,color .15s ease,border-color .15s ease}.table-btn:hover:not(:disabled){background:#e6f3ec;border-color:#9bcab0;color:#087c45}}
+
+/* Popup / drawer errors appear at the TOP of the popup, not above the footer */
+.mdl-body:has(>.form-error),.vendor-drawer-body:has(>.form-error){display:flex;flex-direction:column;gap:12px}
+.admin-modal-body>.form-error,.admin-modal form>.form-error,.mdl-body>.form-error,.vendor-drawer-body>.form-error{order:-1;position:sticky;top:-20px;z-index:6;margin:0 0 4px!important;box-shadow:0 4px 10px rgba(185,28,28,.08)}
+
+/* Vendor Access and Users & Roles headers: same green header band as the other pages */
+.page-card>.vendor-access-page-header,.page-card>.users-roles-header{background:#f0f7f3!important;border:1px solid #dcebe2!important;border-radius:12px!important;padding:12px 16px!important;margin:0 0 14px!important;align-items:center!important}
+.page-card>.vendor-access-page-header h2,.page-card>.users-roles-header h2{margin:0!important}
+.page-card>.users-roles-header p{margin:2px 0 0!important}
+.page-card>.users-roles-header .users-roles-tabs{margin:0!important}
+
+/* Microsoft 365 sign-in (login page) */
+.login-sso-block{margin:0 0 14px}
+.login-sso-btn{display:flex;align-items:center;justify-content:center;gap:10px;width:100%;height:46px;border:1px solid #8c8c8c;border-radius:8px;background:#fff;color:#2f2f2f;font-weight:600;font-size:15px;text-decoration:none;transition:background .15s,box-shadow .15s}
+.login-sso-btn:hover{background:#f3f3f3;box-shadow:0 1px 4px rgba(0,0,0,.15)}
+.login-sso-hint{margin:6px 0 0;font-size:12px;color:#6b7280;text-align:center}
+.login-sso-divider{display:flex;align-items:center;gap:10px;margin-top:12px;color:#9ca3af;font-size:12px}
+.login-sso-divider::before,.login-sso-divider::after{content:"";flex:1;height:1px;background:#e5e7eb}
+
+.login-sso-block{margin:16px 0 12px}
+.login-sso-divider{margin-top:0}
+.login-sso-icons{display:flex;justify-content:center;gap:14px;margin-top:12px}
+.login-sso-icon{display:flex;align-items:center;justify-content:center;width:50px;height:50px;border:1px solid #d1d5db;border-radius:50%;background:#fff;transition:box-shadow .15s,border-color .15s,transform .15s}
+.login-sso-icon:hover{border-color:#008c45;box-shadow:0 2px 8px rgba(0,140,69,.25);transform:translateY(-1px)}
+
+/* compact staff sign-in row: keeps the login card the same size */
+.login-sso-block{margin:10px 0 0}
+.login-sso-block .login-reference-error{margin:0 0 6px}
+.login-sso-row{display:flex;align-items:center;justify-content:center;gap:12px;color:#6b7280;font-size:13px}
+.login-sso-row::before,.login-sso-row::after{content:"";flex:1;height:1px;background:#e5e7eb}
+.login-sso-row .login-sso-icon{width:36px;height:36px;flex:0 0 auto}
+.login-sso-block + .login-reference-note{margin-top:14px;padding:12px 18px}
+
+.login-reference-right h2{margin-bottom:22px}
+
+/* two-step login */
+.login-continue-btn{margin-top:18px}
+.login-alt-link{display:block;margin:10px auto 0}
+.login-step-links{display:flex;justify-content:space-between;align-items:center}
+
+/* keep the badge and heading at the same spot on every login step */
+@media(min-width:861px){.login-reference-right{justify-content:flex-start;padding-top:100px}}
+
+/* login animations (layout is not changed; disabled for reduced-motion) */
+@keyframes loginFormIn{from{opacity:0;transform:translateX(14px)}to{opacity:1;transform:none}}
+@keyframes loginShake{0%,100%{transform:none}20%{transform:translateX(-6px)}40%{transform:translateX(6px)}60%{transform:translateX(-4px)}80%{transform:translateX(4px)}}
+@keyframes loginFade{from{opacity:0}to{opacity:1}}
+.login-reference-form{animation:loginFormIn .3s ease both}
+.login-reference-error{animation:loginShake .4s ease}
+.login-reference-right h2,.login-reference-secure{animation:loginFade .5s ease both}
+.login-reference-submit{transition:transform .15s ease,box-shadow .2s ease,filter .2s ease}
+.login-reference-submit:hover:not(:disabled){transform:translateY(-1px);filter:brightness(1.05);box-shadow:0 8px 20px rgba(0,140,69,.3)}
+.login-reference-submit:active:not(:disabled){transform:scale(.99)}
+.login-reference-input{transition:box-shadow .2s ease,border-color .2s ease}
+.login-reference-input:focus-within{border-color:#008c45;box-shadow:0 0 0 3px rgba(0,140,69,.15)}
+@media (prefers-reduced-motion:reduce){.login-reference-form,.login-reference-error,.login-reference-right h2,.login-reference-secure{animation:none}}
+
+/* Continue with Microsoft: white button */
+.login-reference-submit.login-ms-btn{background:#fff;color:#1f2937;border:1px solid #d1d5db;box-shadow:0 1px 3px rgba(15,23,42,.08)}
+.login-reference-submit.login-ms-btn:hover:not(:disabled){background:#f8fafc;border-color:#9ca3af}
+
+/* Sign in with Microsoft: white button, dark text (like Microsoft's own) */
+.login-reference-form .login-reference-submit.login-ms-btn,
+.login-reference-form .login-reference-submit.login-ms-btn:hover,
+.login-reference-form .login-reference-submit.login-ms-btn:focus{background:#fff !important;color:#1f1f1f !important;border:1px solid #8c8c8c;box-shadow:none;display:flex;align-items:center;justify-content:center;gap:12px;font-weight:600}
+.login-reference-form .login-reference-submit.login-ms-btn:hover{background:#f5f5f5 !important}
+
+/* Microsoft button: soft entrance + logo pop when the staff email is recognised */
+@keyframes msBtnIn{from{opacity:0;transform:translateY(8px) scale(.97)}to{opacity:1;transform:none}}
+@keyframes msLogoPop{0%{transform:scale(.4) rotate(-20deg);opacity:0}70%{transform:scale(1.15) rotate(4deg);opacity:1}100%{transform:none}}
+.login-reference-submit.login-ms-btn{animation:msBtnIn .35s ease both;transition:background .2s,box-shadow .2s,transform .15s}
+.login-reference-submit.login-ms-btn svg{animation:msLogoPop .5s .15s ease both}
+.login-reference-submit.login-ms-btn:hover{transform:translateY(-1px);box-shadow:0 6px 16px rgba(15,23,42,.12)}
+.login-reference-submit.login-ms-btn:active{transform:scale(.99)}
+@media (prefers-reduced-motion:reduce){.login-reference-submit.login-ms-btn,.login-reference-submit.login-ms-btn svg{animation:none}}
+
+.login-step-links{justify-content:flex-end}
+
+/* Locked email field */
+.login-lock-btn{color:#008c46;transition:transform .2s,color .2s}
+.login-lock-btn:hover{transform:scale(1.12)}
+.login-lock-btn.is-unlocking{animation:lockWiggle .28s ease}
+@keyframes lockWiggle{0%{transform:rotate(0)}30%{transform:rotate(-14deg)}60%{transform:rotate(10deg)}100%{transform:rotate(0)}}
+.login-lock-hint{animation:loginShake .35s ease;margin:8px 0 0}
+
+.login-lock-hint{margin:0 0 10px}

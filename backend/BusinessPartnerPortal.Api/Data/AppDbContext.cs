@@ -11,6 +11,9 @@ public sealed class AppDbContext(
     public DbSet<User> Users =>
         Set<User>();
 
+    public DbSet<UserSso> UserSso =>
+        Set<UserSso>();
+
     public DbSet<Role> Roles =>
         Set<Role>();
 
@@ -102,6 +105,18 @@ public sealed class AppDbContext(
                 Map(e, "updated_at", x => x.UpdatedAt);
             });
 
+        b.Entity<UserSso>(
+            e =>
+            {
+                e.ToTable("user_sso", "security");
+                e.HasKey(x => x.UserId);
+                Map(e, "user_id", x => x.UserId);
+                Map(e, "external_id", x => x.ExternalId);
+                Map(e, "allow_password_login", x => x.AllowPasswordLogin);
+                Map(e, "last_sso_login_at", x => x.LastSsoLoginAt);
+                Map(e, "created_at", x => x.CreatedAt);
+                Map(e, "updated_at", x => x.UpdatedAt);
+            });
         b.Entity<Role>(
             e =>
             {

@@ -2155,39 +2155,48 @@ public sealed class EmailOtpSender
             "<p>This is a test email from the Pakistan Cables Business Partner Portal. If you received it, the configured email provider is working.</p>",
             ct);
 
-    private async Task SendEmailAsync(
+    private Task SendEmailAsync(
         string recipient,
         string subject,
         string htmlBody,
-        CancellationToken ct)
+        CancellationToken ct) =>
+        SendEmailAsync(PortalEmail.Html(recipient, subject, htmlBody), ct);
+
+    /// <summary>
+    /// Sends one email through the configured provider (HTML or text, several recipients, CC, BCC, attachments).
+    /// Logs sender, recipients, subject, provider, UTC time and status; never logs secrets, tokens or message bodies.
+    /// </summary>
+    public async Task SendEmailAsync(PortalEmail email, CancellationToken ct)
     {
         var provider = ProviderName;
+        var recipients = string.Join(", ", email.To);
         string? sender = null;
         string status;
         try
         {
             if (provider == "GRAPH")
             {
-                var result = await _graph.SendAsync(recipient, subject, htmlBody, ct);
+                var result = await _graph.SendAsync(email, ct);
                 sender = result.Sender;
-                status = "HTTP " + result.StatusCode;
+                // 202 = Microsoft Graph accepted the message for delivery. Actual inbox delivery is not confirmed here.
+                status = "GRAPH_ACCEPTED_HTTP_" + result.StatusCode + " (delivery not confirmed)";
             }
             else
             {
-                sender = await SendViaSmtpAsync(recipient, subject, htmlBody, ct);
-                status = sender == null ? "SKIPPED_SMTP_DISABLED" : "SMTP_ACCEPTED";
+                sender = await SendViaSmtpAsync(email.To[0], email.Subject, email.Body, ct, email);
+                status = sender == null ? "SKIPPED_SMTP_DISABLED" : "SMTP_ACCEPTED_BY_RELAY (delivery not confirmed)";
             }
 
             _logger.LogInformation(
                 "EMAIL_SENT Provider={Provider} Sender={Sender} Recipient={Recipient} Subject={Subject} Status={Status} Timestamp={Timestamp:o}",
-                provider, sender, recipient, subject, status, DateTimeOffset.UtcNow);
+                provider, sender, recipients, email.Subject, status, DateTimeOffset.UtcNow);
         }
         catch (Exception ex) when (ex is not OperationCanceledException)
         {
             var failedStatus = ex is GraphMailException g && g.StatusCode.HasValue ? "HTTP " + g.StatusCode : "FAILED";
             _logger.LogError(
                 "EMAIL_FAILED Provider={Provider} Sender={Sender} Recipient={Recipient} Subject={Subject} Status={Status} Timestamp={Timestamp:o} Error={Error}",
-                provider, sender ?? ConfiguredSender(provider), recipient, subject, failedStatus, DateTimeOffset.UtcNow, ex.Message);
+                provider, sender ?? ConfiguredSender(provider), recipients, email.Subject, failedStatus, DateTimeOffset.UtcNow, ex.Message);
             throw;
         }
     }
@@ -2196,14 +2205,11 @@ public sealed class EmailOtpSender
         provider == "GRAPH" ? _graph.LoadSettings().SenderEmail : GetSetting("SMTP_FROM") ?? GetSetting("SMTP_USERNAME");
 
     private async Task<string?> SendViaSmtpAsync(
-
         string recipient,
-
         string subject,
-
         string htmlBody,
-
-        CancellationToken ct)
+        CancellationToken ct,
+        PortalEmail? full = null)
 
     {
 
@@ -2372,6 +2378,16 @@ public sealed class EmailOtpSender
             new MailAddress(
 
                 recipient));
+
+        if (full != null)
+        {
+            message.IsBodyHtml = full.IsHtml;
+            foreach (var extra in full.To.Skip(1)) message.To.Add(new MailAddress(extra));
+            foreach (var cc in full.Cc ?? Array.Empty<string>()) message.CC.Add(new MailAddress(cc));
+            foreach (var bcc in full.Bcc ?? Array.Empty<string>()) message.Bcc.Add(new MailAddress(bcc));
+            foreach (var file in full.Attachments ?? Array.Empty<EmailAttachment>())
+                message.Attachments.Add(new Attachment(new MemoryStream(file.Content), file.FileName, file.ContentType));
+        }
 
 
 

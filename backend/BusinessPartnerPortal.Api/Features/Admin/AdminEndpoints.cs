@@ -811,6 +811,44 @@ public static class AdminEndpoints
             });
 
         // =========================================================
+        // MICROSOFT 365 SIGN-IN - per-user overview and password exception
+        // =========================================================
+        group.MapGet(
+            "/sso/users",
+            async (CurrentUser current, AppDbContext db, CancellationToken ct) =>
+            {
+                DemandAdmin(current);
+                var rows = await db.UserSso
+                    .Select(x => new { userId = x.UserId, linked = x.ExternalId != null, allowPasswordLogin = x.AllowPasswordLogin, lastSsoLoginAt = x.LastSsoLoginAt })
+                    .ToListAsync(ct);
+                return Results.Ok(rows);
+            });
+
+        group.MapPut(
+            "/users/{userId:guid}/allow-password-login",
+            async (Guid userId, AllowPasswordLoginRequest input, CurrentUser current, AppDbContext db, CancellationToken ct) =>
+            {
+                DemandAdmin(current);
+                var exists = await db.Users.AnyAsync(x => x.Id == userId, ct);
+                if (!exists) throw new ApiException(404, "User was not found.");
+
+                var now = DateTimeOffset.UtcNow;
+                var link = await db.UserSso.FirstOrDefaultAsync(x => x.UserId == userId, ct);
+                if (link is null)
+                {
+                    link = new UserSso { UserId = userId, CreatedAt = now };
+                    db.UserSso.Add(link);
+                }
+                link.AllowPasswordLogin = input.Allow;
+                link.UpdatedAt = now;
+                await db.SaveChangesAsync(ct);
+                await db.Database.ExecuteSqlInterpolatedAsync(
+                    $@"INSERT INTO audit.audit_logs (user_id, action, entity_type, entity_id, created_at) VALUES ({current.UserId}, {(input.Allow ? "USER_PASSWORD_LOGIN_EXCEPTION_ON" : "USER_PASSWORD_LOGIN_EXCEPTION_OFF")}, {"User"}, {userId}, {now})",
+                    ct);
+                return Results.Ok(new { userId, allowPasswordLogin = input.Allow });
+            });
+
+        // =========================================================
         // RESEND PASSWORD SETUP EMAIL - INTERNAL USER
         // =========================================================
 
@@ -1402,6 +1440,8 @@ public static class AdminEndpoints
         string.Equals(role.Code, "ADMIN", StringComparison.OrdinalIgnoreCase);
 
     public sealed record EmailTestRequest(string? To);
+
+public sealed record AllowPasswordLoginRequest(bool Allow);
 
     private static void DemandAdmin(
         CurrentUser current)

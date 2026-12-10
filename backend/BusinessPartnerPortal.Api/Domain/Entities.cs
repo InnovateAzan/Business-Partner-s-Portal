@@ -368,3 +368,16 @@ public sealed class TrustedDevice
 
     public DateTimeOffset CreatedAt { get; set; }
 }
+
+/// <summary>Microsoft 365 sign-in link and policy for one portal user (kept apart from security.users).</summary>
+public sealed class UserSso
+{
+    public Guid UserId { get; set; }
+    /// <summary>Entra object id (oid claim) of the linked Microsoft account.</summary>
+    public string? ExternalId { get; set; }
+    /// <summary>Exception: lets an internal/admin user keep password login when SSO is enforced.</summary>
+    public bool AllowPasswordLogin { get; set; }
+    public DateTimeOffset? LastSsoLoginAt { get; set; }
+    public DateTimeOffset CreatedAt { get; set; }
+    public DateTimeOffset UpdatedAt { get; set; }
+}

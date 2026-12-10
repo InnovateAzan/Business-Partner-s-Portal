@@ -8,7 +8,7 @@ import { useAuth } from "../auth/AuthContext";
 export function ForgotPasswordPage() {
   const [email, setEmail] = useState(""); const [sent, setSent] = useState(false); const [error, setError] = useState("");
   async function submit(e: React.FormEvent) { e.preventDefault(); setError(""); try { await requestPasswordReset(email); setSent(true); } catch (e) { setError(getApiErrorMessage(e)); } }
-  return <main className="auth-page"><section className="signup-card"><h1>Forgot Password</h1>{sent ? <p className="success-note">If an account exists for that email address, a password reset link has been sent.</p> : <form className="signup-form" onSubmit={submit}><label>Email Address<input type="email" value={email} onChange={e => setEmail(e.target.value)} required autoComplete="email" /></label>{error && <div className="form-error">{error}</div>}<button className="primary-btn">Send Reset Link</button></form>}<Link to="/login" className="back-link">Back to Sign In</Link></section></main>;
+  return <main className="auth-page"><section className="signup-card"><h1>Forgot Password</h1>{!sent && <p style={{ margin: "0 0 14px", color: "#667085", fontSize: 14 }}>Please enter your registered email address.</p>}{sent ? <p className="success-note">If an account exists for that email address, a password reset link has been sent.</p> : <form className="signup-form" onSubmit={submit}><label>Email Address<input type="email" value={email} onChange={e => setEmail(e.target.value)} required autoComplete="email" /></label>{error && <div className="form-error">{error}</div>}<button className="primary-btn">Send Reset Link</button></form>}<Link to="/login" className="back-link">Back to Sign In</Link></section></main>;
 }
 
 export function ResetPasswordPage() {

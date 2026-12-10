@@ -414,8 +414,9 @@ builder.Services
     >();
 
 // Microsoft Graph email provider (selected with EMAIL_PROVIDER=GRAPH). The client caches its access token, so it is a singleton.
-builder.Services.AddHttpClient("graph-mail", client => client.Timeout = TimeSpan.FromSeconds(30));
 builder.Services.AddSingleton<BusinessPartnerPortal.Api.Services.GraphMailClient>();
+builder.Services.AddMemoryCache();
+builder.Services.AddSingleton<BusinessPartnerPortal.Api.Services.MicrosoftSsoService>();
 
 
 // ============================================================
